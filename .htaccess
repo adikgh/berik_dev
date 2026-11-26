@@ -1,4 +1,10 @@
 AddDefaultCharset utf-8
+ErrorDocument 404 /
+
 <FilesMatch "\.(sql|bak|example)$">
 	Require all denied
 </FilesMatch>
+
+# Тек ішкі файлдар (браузерден ашылмайды): config/, products/ (тағам шаблоны кітапханасы), block/
+RewriteEngine On
+RewriteRule ^(config|products|block)(/|$) - [R=404,L]

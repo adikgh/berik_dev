@@ -13,8 +13,8 @@
 
 			<div class="lg_side">
 				<div class="lg_brand">
-					<span class="lg_logo"><img src="/asset.php?f=img/logo/berik-icon.svg" alt="BERIK" width="44" height="44"></span>
-					<span class="lg_name">BERIK <b>DEV</b></span>
+					<span class="lg_logo"><img src="/assets/img/logo/berik-icon.svg" alt="BERIK" width="44" height="44"></span>
+					<span class="lg_name"><span>BERIK <b>POS</b></span><small>Developer</small></span>
 				</div>
 				<div class="lg_side_t">
 					<h2 class="lg_slogan"><?=t::w('All companies in one place', 'Барлық компания бір жерде')?></h2>
@@ -34,9 +34,9 @@
 						<h1 class="lg_h"><?=t::w('Sign in to the system', 'Жүйеге кіру')?></h1>
 						<p class="lg_p"><?=t::w('Enter your phone number and password', 'Телефон нөміріңіз бен парольді жазыңыз')?></p>
 					</div>
-					<? include DEV_ADM . '/block/sign_form.php'; ?>
+					<? include DEV_ROOT . '/block/sign_form.php'; ?>
 				</div>
-				<a class="lg_made" href="https://gprog.kz" target="_blank">#gprog-та <i class="fas fa-heart"></i> жасалған</a>
+				<a class="lg_made gprog_bl gp_made" href="https://gprog.kz" target="_blank" rel="noopener"><span>#gprog-та</span><span class="gprog_heart"><i class="fas fa-heart"></i></span><span>жасалған</span></a>
 			</div>
 
 		</div>

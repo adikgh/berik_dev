@@ -7,3 +7,6 @@
 /config/smsc_api.php
 /config/ai.php
 /config/wa_conf.php
+/config/gdrive_token.php
+/config/client_link_secret.php
+/assets/pl/fontawesome/

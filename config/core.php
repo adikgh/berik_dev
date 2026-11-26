@@ -1,11 +1,12 @@
 <?php
-// Әзірлеуші панелі (dev.berik.c → devb.gprog.kz).
+// Әзірлеуші панелі: бөлек, толық тәуелсіз сайт (dev.berik.c, live devb.gprog.kz). Басқа сайттың папкасын оқымайды:
+// керек config/, block/, products/tpl/, assets/ файлдарының өз көшірмесі осында. Тек база ортақ (config/db.php).
 // Кіру компания жұмысшыларынан бөлек: dev_staff кестесі, 5 рөл (config/lib.php → dev::$roles, dev::$access).
 
 // Қате болса ақ экран емес, қысқа себебі шығады (live-та 500 себебін көру үшін). Пароль мен толық жол көрсетілмейді.
 function dev_fatal_show($msg, $file, $line) {
 	if (!headers_sent()) { http_response_code(500); header('Content-Type: text/html; charset=utf-8'); }
-	$msg = str_replace(dirname(__DIR__, 2), '…', (string)$msg);
+	$msg = str_replace(dirname(__DIR__), '…', (string)$msg);
 	echo '<pre style="margin:20px;padding:16px;background:#fff3f3;border:1px solid #f0b4b4;border-radius:8px;font:14px/1.5 monospace;white-space:pre-wrap">'
 		. 'Қате: ' . htmlspecialchars($msg) . "\n" . htmlspecialchars(basename((string)$file)) . ':' . (int)$line . '</pre>';
 }
@@ -15,11 +16,11 @@ register_shutdown_function(function () {
 	if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) dev_fatal_show($e['message'], $e['file'], $e['line']);
 });
 
-require_once __DIR__ . '/db.php';
-require_once __DIR__ . '/adm_dir.php'; // админ папкасы (DEV_ADM)
-require_once __DIR__ . '/auth.php';
+define('DEV_ROOT', dirname(__DIR__)); // dev сайтының түбі (өз папкасы, басқа сайтқа тәуелсіз)
+require_once DEV_ROOT . '/config/db.php';
+require_once DEV_ROOT . '/config/auth.php'; // кіру cookie-і, WhatsApp коды (админмен бір файл)
 require_once __DIR__ . '/lib.php';
-require_once DEV_ADM . '/config/t.php'; // тіл жүйесі админмен ортақ: t::w('Key', 'Қазақша'), site_word кестесі
+require_once DEV_ROOT . '/config/t.php'; // тіл жүйесі админмен ортақ: t::w('Key', 'Қазақша'), site_word кестесі
 
 class fun {
 	// auth.php осыны шақырады: positions_id орнына dev рөлі қайтады
@@ -40,6 +41,8 @@ class fun {
 new db;
 mysqli_set_charset(db::$connect, 'utf8mb4');
 date_default_timezone_set('Asia/Aqtau');
+// Cookie-лер host-only (domain жоқ): админ мен dev бір браузерде бөлек-бөлек кіріп тұрады. Сессия аты да бөлек.
+session_name('DEVSESS');
 session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax']);
 session_start();
 

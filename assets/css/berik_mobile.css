@@ -1,0 +1,310 @@
+/* Berik admin: мобильді нұсқа (телефон және кіші планшет).
+   Тек @media ішінде, сондықтан компьютердегі көрініс өзгермейді.
+   Төменгі мәзірді berik_mobile.js құрастырады. */
+
+.bm_nav, .bm_back, .bm_grid, .bm_comp, .bm_pop{ display: none; }
+
+@media (max-width: 768px){
+
+	html{ -webkit-text-size-adjust: 100%; }
+	body{ overflow-x: hidden; }
+	body.bm_open{ overflow: hidden; }
+
+	/* ---------- Жоғарғы жолақ жасырын: компания мен аккаунт төменгі «Тағы» ішінде ---------- */
+	.aheader{ position: relative; z-index: 6920; padding: 0; background: none; border: 0; height: 0; }
+	.aheader .mp_top, .aheader .head_rk, .aheader .ub1_lt{ display: none !important; }
+	.ub1_lx{ margin: 0; padding: 0; }
+	.head_c{ padding-top: calc(16px + env(safe-area-inset-top)) !important; }
+
+	/* компания тізімі парақ ішінде */
+	.bm_comp{ display: block; padding: 12px 4px; border-bottom: 1px solid var(--bp-line, #e6e8e4); }
+	.bm_comp_h{ font-size: 13px; color: var(--bp-muted, #767c78); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+	.bm_comp_c{ display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+	.bm_comp_i{ height: 40px; line-height: 40px; max-width: 100%; min-width: 0; padding: 0 16px; border-radius: 10px; background: var(--bp-pill, #f1f3f0); font-size: 14px; font-weight: 600; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+	.bm_comp_act{ background: #e3f5ec; color: var(--bp-green, #0EA768); }
+
+	/* ---------- Бет тақырыбы ---------- */
+	.head_c{ padding-top: 16px; padding-bottom: 16px; }
+	.head_c h1{ font-size: 26px; line-height: 1.2; font-weight: 600; }
+
+	/* төменгі мәзір контентті жаппасын */
+	.app{ padding-top: 0; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+	.footer{ padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+	.footer_b{ width: 100%; flex-wrap: wrap; justify-content: center; gap: 8px; text-align: center; }
+
+	/* ---------- Төменгі мәзір (Telegram сияқты) ---------- */
+	.bm_nav{
+		display: block; position: fixed; z-index: 6900;
+		left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
+		pointer-events: none;
+	}
+	.bm_nav_c{
+		pointer-events: auto;
+		max-width: 520px; margin: 0 auto; padding: 6px;
+		display: flex; gap: 2px;
+		background: rgba(255,255,255,.88);
+		-webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+		border: 1px solid rgba(0,0,0,.06); border-radius: 30px;
+		box-shadow: 0 10px 30px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
+	}
+	.bm_i{
+		flex: 1 1 0; min-width: 0; height: 58px; border-radius: 24px; letter-spacing: -.2px;
+		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+		color: #545a56; font-size: 11px; font-weight: 600; line-height: 1.1;
+		-webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none;
+		transition: background .15s, color .15s, transform .1s;
+	}
+	.bm_i i{ font-size: 21px; line-height: 1; }
+	.bm_i span{ max-width: 100%; padding: 0 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+	.bm_i:active{ transform: scale(.94); }
+	.bm_i:focus, .bm_tile:focus, .bm_pop_i:focus{ outline: none; }
+	.bm_act{ background: #e3f5ec; color: var(--bp-green, #0EA768); font-weight: 600; }
+	.bm_act i{ font-weight: 400; }
+	.bm_open .bm_more{ background: #eef6f1; color: var(--bp-blue, #0c8f59); }
+
+	/* ---------- «Тағы» парағы: аккаунт мәзірі төменнен шығады ---------- */
+	.bm_back{
+		display: block; position: fixed; inset: 0; z-index: 6905;
+		background: rgba(17,24,39,.42); opacity: 0; visibility: hidden; transition: background-color .2s, border-color .2s, color .2s, opacity .2s, transform .2s, visibility .2s;
+	}
+	.bm_open .bm_back{ opacity: 1; visibility: visible; }
+	.bm_open .aheader{ z-index: 6920; }
+
+	.ub1_lx .menu_c.acc_menu, .menu_act .ub1_lx .menu_c.acc_menu{
+		position: fixed; top: auto; left: 0; right: 0; bottom: 0;
+		z-index: 6915; width: 100%; max-height: 82vh; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain;
+		-webkit-overflow-scrolling: touch;
+		padding: 0 16px calc(124px + env(safe-area-inset-bottom));
+		border: 0; border-radius: 22px 22px 0 0;
+		box-shadow: 0 -10px 40px rgba(0,0,0,.18);
+		transform: translateY(105%); transition: transform .25s ease, opacity .2s, visibility .2s;
+	}
+	.menu_act .ub1_lx .menu_c.acc_menu{ transform: translateY(0); }
+	/* тұтқа жоғарыда тұрақты: айналдырғанда чиптер парақтың жиегінен шығып, артындағы тақырыпқа жабыспайды */
+	.acc_menu::before{
+		content: ''; display: block; position: sticky; top: 0; z-index: 3;
+		height: 23px; margin: 0 -16px; border-radius: 22px 22px 0 0;
+		background: #fff linear-gradient(#d8dce3, #d8dce3) no-repeat center 10px / 40px 5px;
+	}
+	.acc_menu .acc_hd{ padding: 8px 4px 16px; }
+	.bm_grid_h{ grid-column: 1 / -1; font-size: 13px; color: var(--bp-muted, #767c78); display: flex; align-items: center; gap: 6px; }
+	.bm_grid_h i{ font-size: 13px; }
+	.bm_grid{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--bp-line, #e6e8e4); }
+	.bm_tile{
+		position: relative; min-width: 0; height: 78px; border-radius: 16px; background: var(--bp-pill, #f1f3f0);
+		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+		font-size: 12px; font-weight: 600; color: var(--bp-text, #1c1f1d); text-align: center;
+	}
+	.bm_tile i{ font-size: 22px; color: var(--bp-blue, #0c8f59); }
+	.bm_tile span{ max-width: 100%; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+	.bm_tile:active{ transform: scale(.96); }
+	.bm_tile_act{ background: #e3f5ec; color: var(--bp-green, #0EA768); }
+	/* қызыл санауыш (граммовкасы жоқ тағам, минустағы шикізат): атауға жабыспай, бұрышта */
+	.bm_cnt{
+		position: absolute; top: 6px; right: 6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+		background: #e74c3c; color: #fff; font-size: 11px; font-weight: 600; line-height: 20px; text-align: center; letter-spacing: 0;
+	}
+	.bm_i{ position: relative; }
+	.bm_i .bm_cnt{ top: 2px; right: calc(50% - 26px); min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
+	.bm_pop_i .bm_cnt{ position: static; margin-left: auto; }
+	.bm_tile_act i{ color: var(--bp-green, #0EA768); }
+	.acc_menu .acc_lang{ padding: 12px 4px; }
+	.acc_menu .menu_ci, .acc_menu .menu_ci:first-child, .acc_menu .menu_ci:last-child{ height: 54px; min-height: 54px; padding: 0 8px; }
+	.acc_menu .menu_cin{ width: 36px; font-size: 18px; }
+
+	/* ---------- Топ батырманың тізімі (Аналитика, Тағамдар): компьютердегі ашылмалы мәзір сияқты ---------- */
+	.bm_pop{
+		display: block; position: fixed; z-index: 6915; left: 0; right: 0; bottom: 0;
+		max-height: 80vh; max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain; padding: 10px 16px calc(124px + env(safe-area-inset-bottom));
+		background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px rgba(0,0,0,.18);
+		transform: translateY(105%); visibility: hidden; transition: transform .25s ease, visibility .25s;
+	}
+	.bm_pop::before{ content: ''; display: block; width: 40px; height: 5px; margin: 0 auto 10px; border-radius: 5px; background: #d8dce3; }
+	.bm_pop_on{ transform: translateY(0); visibility: visible; }
+	.bm_pop_h{ padding: 2px 6px 10px; font-size: 18px; font-weight: 600; }
+	.bm_pop_c{ display: flex; flex-direction: column; gap: 2px; }
+	.bm_pop_i{ display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 12px; border-radius: 12px; font-size: 16px; font-weight: 600; color: var(--bp-text, #1c1f1d); }
+	.bm_pop_i i{ width: 22px; text-align: center; font-size: 19px; color: var(--bp-blue, #0c8f59); }
+	.bm_pop_i:active{ background: var(--bp-pill, #f1f3f0); }
+	.bm_pop_act{ background: #e3f5ec; color: var(--bp-green, #0EA768); font-weight: 600; }
+	.bm_pop_act i{ color: var(--bp-green, #0EA768); }
+	.bm_pop_sep{ height: 1px; margin: 4px 10px; background: var(--bp-line, #e6e8e4); }
+	.acc_list .menu_ci.bm_moved{ display: none; }
+	.tg1_top.bm_dup{ display: none; }
+	.bm_open .bm_nav{ z-index: 6930; }
+
+	/* ---------- Ортақ: батырмалар, формалар, сүзгілер ---------- */
+	.btn{ min-height: 48px; }
+	.tg1_top{ display: block; max-width: 100%; }
+	.tg1_topc{
+		display: flex; width: 100%; overflow-x: auto; scrollbar-width: none;
+		-webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+	}
+	.tg1_topc::-webkit-scrollbar{ display: none; }
+	.tg1_topi{ flex: 0 0 auto; height: 42px; padding: 0 16px; font-size: 14px; white-space: nowrap; scroll-snap-align: start; }
+
+	.uc_ui69{ gap: 8px; }
+	.uc_ui69 > div{ max-width: 100%; }
+	.uc_ui69 .bsel, .uc_ui69 .bsel_btn{ max-width: 100%; }
+	.bsel_btn{ height: 46px; min-width: 0; font-size: 14px; }
+	.bsel_list{ max-width: calc(100vw - 24px); }
+	.bdt{ max-width: 100%; }
+	.bdt_main{ min-width: 0; overflow: hidden; }
+	.bdt_txt{ overflow: hidden; text-overflow: ellipsis; }
+
+	.form_im .form_txt, .form_im .form_im_txt{ font-size: 16px; } /* iOS-та үлкейтпеу үшін 16px */
+	input, select, textarea{ font-size: 16px; }
+
+	/* кестелер: көлденең айналады, бет сыртқа шықпайды */
+	.table4, .uc_u, .uc_uc{ max-width: 100%; }
+	.table4{ display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+	.table4 td{ min-width: 84px; height: 48px; padding: 0 10px; font-size: 14px; }
+
+
+	/* ---------- Тізім жолдары (.uc_ui): тағамдар, аналитика, қалдықтар, архив ---------- */
+	.uc_u .uc_uh{ display: none; }
+	.uc_u .uc_ui{ min-height: 0; padding: 12px 16px; overflow: visible; align-items: center; }
+	.uc_u .uc_ui:hover{ background: transparent; }
+	.uc_u .uc_ui::after{ left: 14px; width: calc(100% - 28px); height: 1px; }
+	.uc_u .uc_uil{ width: 100%; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; align-items: center; row-gap: 4px; }
+	.uc_u .uc_uil > .uc_ui_number{
+		position: static; display: block; width: 30px; min-width: 30px; height: auto; padding: 0 6px 0 0;
+		border: 0; border-radius: 0; background: none; font-size: 12px; color: var(--bp-muted, #767c78);
+	}
+	.uc_u .uc_uil > :nth-child(2){
+		flex: 1 1 calc(100% - 30px); width: auto; min-width: 0; height: auto; padding-right: 6px; margin: 0;
+		font-size: 15px; font-weight: 600; color: var(--bp-text, #1c1f1d); display: block;
+	}
+	.uc_u .uc_uil > :nth-child(2) .uc_uinu, .uc_u .uc_uil > :nth-child(2) .uc_ui_name{ width: 100%; height: auto; font-size: 15px; line-height: 1.3; }
+	.uc_u .uc_uil > .uc_uin_other:not(:nth-child(2)){
+		flex: 0 0 auto; width: auto; min-width: 0; margin: 0 16px 0 0; padding: 0;
+		display: block; font-size: 13px; color: #545a56;
+	}
+	.uc_u .uc_uil > .uc_uin_other:nth-child(3){ margin-left: 32px; }
+	.uc_u .uc_uil > .uc_uin_other:empty{ display: none; }
+	.uc_u .uc_uin_other::after{ display: none; }
+	.uc_u .uc_uil > .fr_price{ font-weight: 600; color: var(--bp-text, #1c1f1d); }
+	/* тағамдар тізімі: каталог тақырыпта жазылған, сондықтан баған жасырылады; баға атаумен бір жолда */
+	.uc_u .uc_ui2 .uc_uil > .uc_uin_other:nth-child(3){ display: none; }
+	.uc_u .uc_ui2 .uc_uil > :nth-child(2){ flex: 1 1 0; }
+	.uc_u .uc_ui2 .uc_uil > .uc_uin_other:nth-child(4){ margin: 0; font-size: 14px; font-weight: 600; color: var(--bp-green, #0EA768); white-space: nowrap; }
+	.uc_u .uc_uib{ flex: 0 0 auto; margin-left: 4px; }
+	.uc_u .uc_us{ padding: 10px 12px; }
+	.pr_grp{ padding: 16px 16px 4px; }
+
+	/* попаптар төменнен шығады (бұрыннан солай), тек жиегі әдемірек */
+	.pop_bl_c{ border-radius: 22px 22px 0 0; max-height: 92vh; overflow-y: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+	.pop_bl2 .pop_bl_c{ border-radius: 22px 22px 0 0; }
+}
+
+
+/* ---------- 2026-11-03: барлық беттер, телефон (сүзгілер, кезең, чиптер, кестелер, карточкалар) ---------- */
+@media (max-width: 768px){
+
+	/* Кезең ауыстырғыш Күн | Апта | Ай | Жыл: бүкіл ені, тең бөлінеді */
+	.st_bar{ margin: 4px 0 16px; gap: 8px; }
+	.st_seg, .rnp_seg{ display: flex; flex-wrap: nowrap; width: 100%; }
+	.st_seg_i, .rnp_seg_i{ flex: 1 1 0; min-width: 0; justify-content: center; text-align: center; }
+	.st_nav{ display: flex; flex: 1 1 0; min-width: 0; }
+	.st_nav_t{ flex: 1 1 auto; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.st_bar .rnp_info{ flex: 0 0 auto; }
+
+	/* Сүзгі жолағы: күн мен чиптер бүкіл енімен, select-тер қатар тұрады */
+	.uc_ui69{ display: flex; flex-wrap: wrap; align-items: stretch; }
+	.uc_ui69 > *{ flex: 1 1 140px; min-width: 0; }
+	.uc_ui69 > :has(> .bdt), .uc_ui69 > .bdt, .uc_ui69 > .k_br, .uc_ui69 > .rnp_seg, .uc_ui69 > .st_seg{ flex-basis: 100%; }
+	.uc_ui69 > div > select, .uc_ui69 > div > .bsel, .uc_ui69 > div > .bsel > .bsel_btn{ width: 100%; }
+	.bdt{ display: flex; width: 100%; height: 50px; }
+	.bdt_main{ flex: 1 1 auto; justify-content: center; }
+
+	/* Чип топтары мен бет ішіндегі қойындылар: бір жол, саусақпен көлденең айналады */
+	.k_br, .pr_seg, .wb_tabs, .cs_tabs, .st_tabs{
+		display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto;
+		scrollbar-width: none; -webkit-overflow-scrolling: touch;
+	}
+	.k_br::-webkit-scrollbar, .pr_seg::-webkit-scrollbar, .wb_tabs::-webkit-scrollbar, .cs_tabs::-webkit-scrollbar, .st_tabs::-webkit-scrollbar{ display: none; }
+	.k_br > *, .pr_seg > *, .wb_tabs > *, .cs_tabs > *, .st_tabs > *{ flex: 0 0 auto; white-space: nowrap; }
+	.wb_tabs{ width: 100%; }
+
+	/* Кестелер: бірінші баған тұрақты, қалғаны айналады */
+	.table4{ margin-left: 0; margin-right: 0; }
+	.table4 table{ border-collapse: separate; border-spacing: 0; }
+	.table4 td:first-child{ position: sticky; left: 0; z-index: 1; background: #fff; min-width: 96px; max-width: 120px; white-space: normal; font-weight: 600; box-shadow: 1px 0 0 #f1f3f0; }
+	.table4 td{ height: 44px; font-size: 13px; padding: 0 8px; white-space: nowrap; }
+
+	/* Тағамдар тізімі: атау жоғарыда, баға мен батырмалар астында */
+	.ctg_i.pr_row{
+		display: grid; grid-template-columns: 22px 44px minmax(0,1fr) auto;
+		grid-template-areas: "n p name name" "n p price btns";
+		column-gap: 10px; row-gap: 6px; align-items: center; padding: 10px 10px 10px 6px;
+	}
+	.ctg_i.pr_row .ctg_num{ grid-area: n; width: auto; font-size: 12px; }
+	.ctg_i.pr_row .ctg_clr{ grid-area: p; align-self: start; }
+	.ctg_i.pr_row .ctg_name{ grid-area: name; min-width: 0; }
+	.ctg_i.pr_row .ctg_name_kz{ font-size: 15px; line-height: 1.3; word-break: break-word; }
+	.ctg_i.pr_row .ctg_cnt{ grid-area: price; display: block; font-size: 14px; font-weight: 600; color: var(--bp-text, #1c1f1d); }
+	.ctg_i.pr_row .ctg_btns{ grid-area: btns; gap: 4px; }
+	.ctg_i.pr_row .ctg_b{ width: 36px; height: 36px; border-radius: 8px; font-size: 14px; }
+	.ctg_i.pr_row .ctg_drag{ display: none; }
+
+	/* Карточка торлары (статистика, себес, накладной): бос жер аз */
+	.st_card, .cs_card, .wb_card{ border-radius: 16px; }
+
+
+	/* Курьер есептері сияқты: артқа батырмасы кішкене, сүзгі формасы бір жолда */
+	.uc_ui69 > a.btn, .uc_ui69 > .cd_back{ flex: 0 0 auto; min-height: 48px; height: 48px; }
+	.uc_ui69 > form{ flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+	.uc_ui69 > form > *{ flex: 1 1 140px; min-width: 0; }
+	.uc_ui69 > form > .bsel > .bsel_btn{ width: 100%; }
+
+	/* Клиенттер: кезең чиптері бір жол, күндер кең */
+	.cl_bar, .cl_bar_l{ width: 100%; min-width: 0; max-width: 100%; }
+	.cl_tabs{ display: flex; flex-wrap: nowrap; width: 100%; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+	.cl_tabs::-webkit-scrollbar{ display: none; }
+	.cl_tabs > *{ flex: 0 0 auto; white-space: nowrap; }
+	.cl_range > .cl_btn_light{ flex: 1 1 100%; justify-content: center; }
+	.cl_range .cl_inp{ flex: 1 1 0; min-width: 0; padding: 0 10px; }
+	.cl_col_v{ display: none; }
+
+	/* Каталог тізімі: атау толық көрінеді, батырмалар оң жақта астында */
+	.ctg_i:not(.pr_row){
+		display: grid; grid-template-columns: 22px 36px minmax(0,1fr);
+		grid-template-areas: "n p name" "n p btns"; column-gap: 10px; row-gap: 6px;
+	}
+	.ctg_i:not(.pr_row) .ctg_num{ grid-area: n; width: auto; }
+	.ctg_i:not(.pr_row) .ctg_clr{ grid-area: p; }
+	.ctg_i:not(.pr_row) .ctg_name{ grid-area: name; }
+	.ctg_i:not(.pr_row) .ctg_btns{ grid-area: btns; justify-self: end; gap: 4px; }
+	.ctg_i:not(.pr_row) .ctg_b{ width: 36px; height: 36px; }
+	.ctg_i:not(.pr_row) .ctg_cnt, .ctg_i:not(.pr_row) .ctg_drag{ display: none; }
+
+	/* Статус тарихы терезесі: телефонда төменнен шығатын парақ */
+	.oh_pop.oh_open{
+		position: fixed !important; left: 10px !important; right: 10px !important; top: auto !important;
+		bottom: calc(96px + env(safe-area-inset-bottom)) !important; width: auto !important;
+		max-height: 60vh; overflow-y: auto; z-index: 6950; border-radius: 18px; box-shadow: 0 -6px 30px rgba(0,0,0,.18);
+	}
+
+	/* Футер бар болса, бет астындағы бос орын қайталанбасын */
+	body:has(.footer) .app{ padding-bottom: 16px; }
+
+	/* Төменгі бетке футер шағындау */
+	.footer{ padding-top: 20px; }
+}
+
+@media (max-width: 420px){
+	.bm_nav{ left: 8px; right: 8px; }
+	.bm_nav_c{ padding: 4px; }
+	.bm_i{ font-size: 10px; }
+	.bm_i span{ padding: 0; }
+}
+@media (max-width: 360px){
+	.bm_nav{ left: 6px; right: 6px; }
+	.bm_i{ height: 54px; font-size: 9.5px; }
+	.bm_i i{ font-size: 19px; }
+	.head_c h1{ font-size: 23px; }
+}
+
+@media (min-width: 769px){
+	.bm_nav, .bm_back, .bm_grid, .bm_comp, .bm_pop{ display: none !important; }
+}

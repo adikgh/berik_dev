@@ -27,6 +27,10 @@
 ?>
 <? include "../block/header.php"; ?>
 	<div class="tools">
+		<div class="tabs">
+			<a href="item.php?id=<?=$id?>" class="on"><?=t::w('Subscription', 'Жазылым')?></a>
+			<a href="settings.php?id=<?=$id?>"><?=t::w('Company settings', 'Компания баптаулары')?></a>
+		</div>
 		<span class="st st_<?=$st[0]?>" style="font-size:14px;padding:8px 14px"><?=$st[1]?><?=$st[2] !== null ? ' · ' . dev::days_txt($st[2]) : ''?></span>
 		<? if (!empty($sub['arh'])): ?><span class="st st_none" style="font-size:14px;padding:8px 14px"><i class="fal fa-archive"></i>&nbsp;<?=t::w('In archive', 'Архивте')?><?=$sub['arh_dt'] ? ' · ' . dev::d($sub['arh_dt']) : ''?></span><? endif ?>
 		<? if (dev::can('company_arh')): ?>
@@ -52,7 +56,7 @@
 				<form data-post="get.php?pay_add" class="pay_f" data-ask="<?=dev::h(t::w('Add this payment?', 'Төлемді енгіземіз бе?'))?>">
 					<input type="hidden" name="company_id" value="<?=$id?>">
 					<label class="mb"><?=t::w('Tariff', 'Тариф')?><select name="tariff_id">
-						<? if ($trial_can): ?><option value="trial" data-price="0" selected><?=t::w('Free trial', 'Тегін сынақ')?> · <?=sprintf(t::w('%d days', '%d күн'), dev::$trial_days)?> · 0 ₸</option><? endif ?>
+						<? if ($trial_can): ?><option value="trial" data-price="0" selected><?=t::w('Plan free', 'Free')?> · <?=sprintf(t::w('Plan free days', '%d күн тегін'), dev::$trial_days)?> · 0 ₸</option><? endif ?>
 						<? foreach ($tar_on as $t): ?><option value="<?=$t['id']?>" data-price="<?=$t['price']?>" <?=!$trial_can && $t['id'] == $def_t ? 'selected' : ''?>><?=dev::h($t['name'])?> · <?=dev::money($t['price'])?>/<?=t::w('mo.', 'ай')?></option><? endforeach ?>
 					</select></label>
 					<? if ($trial_can): ?>
@@ -78,8 +82,9 @@
 						<label><?=t::w('Payment date', 'Төленген күні')?><input type="date" name="paid_dt" value="<?=date('Y-m-d')?>"></label>
 					</div>
 					<? if ($own_refs): ?>
-					<div class="f_row pay_ref" hidden>
-						<label><?=t::w('Whose bonus', 'Кімнің бонусынан')?><select name="ref_pay">
+					<div class="f_row pay_ref">
+						<label><?=t::w('Pay from bonus', 'Бонустан төлеу')?><select name="ref_pay">
+							<option value="">— <?=t::w('no bonus (money only)', 'бонуссыз (тек ақша)')?> —</option>
 							<? foreach ($own_refs as $r): $bl = dev::ref_balance($r['id']); ?><option value="<?=$r['id']?>"><?=dev::h($r['nick'])?> · <?=t::w('balance', 'қалдығы')?> <?=dev::money($bl['left'])?></option><? endforeach ?>
 						</select></label>
 					</div>
@@ -181,9 +186,12 @@
 		if (paidUntil && paidUntil >= pd) { var x = new Date(paidUntil + 'T00:00:00'); x.setDate(x.getDate() + 1); from = iso(x); }
 		var to = addMonths(from, m + b);
 		f.querySelector('.pay_hint').textContent = m + ' ' + mo + (b ? ' + ' + b + ' ' + mo + ' ' + w('gift', 'сыйлық') : '') + ' · ' + money(+f.amount.value || 0) + ' · ' + fmt(new Date(from + 'T00:00:00')) + ' – ' + fmt(to);
-		var pr = f.querySelector('.pay_ref'); if (pr) pr.hidden = f.method.value !== 'bonus';
 	}
-	f.addEventListener('change', function (e) { if (e.target.name === 'tariff_id' || e.target.name === 'months') touched = false; calc(); });
+	f.addEventListener('change', function (e) {
+		// Бонус пен төлем түрі бір-бірімен үйлессін: бонуссыз = тек ақша
+		if (f.ref_pay && e.target === f.ref_pay) { if (f.ref_pay.value) f.method.value = 'bonus'; else if (f.method.value === 'bonus') f.method.value = 'kaspi'; }
+		if (f.ref_pay && e.target === f.method) { if (f.method.value !== 'bonus') f.ref_pay.value = ''; else if (!f.ref_pay.value) f.ref_pay.selectedIndex = 1; }
+		if (e.target.name === 'tariff_id' || e.target.name === 'months') touched = false; calc(); });
 	calc();
 })();
 </script>

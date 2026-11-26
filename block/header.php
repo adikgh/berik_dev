@@ -1,8 +1,8 @@
 <?php
-// Шапка мен мәзір админдікімен бірдей (adm.berik.c/block/menu.php): сол CSS/JS, сол класстар, телефонда төменгі мәзір.
+// Шапка мен мәзір дизайны админдікімен бірдей (класстар сол): сол CSS/JS, сол класстар, телефонда төменгі мәзір.
 // Бетте: $menu (белсенді пункт), $page_title, керек болса $page_sub (тақырып асты), $page_back = ['/url/', 'Атауы'], $page_css = ['sign'].
-$A = '/asset.php?f='; // админнің assets/ папкасы (asset.php)
-$av = function ($f) { return '&v=' . @filemtime(DEV_ADM . '/assets/' . $f); };
+$A = '/assets/'; // dev-тің өз assets/ папкасы
+$av = function ($f) { return '?v=' . @filemtime(DEV_ROOT . '/assets/' . $f); };
 // Мәзір: [кілт, сілтеме, иконка, атауы (en), атауы (kz), рұқсат]
 $nav = [
 	['my', '/my/', 'fa-handshake', 'My partnership', 'Менің серіктестігім', 'partner'],
@@ -34,10 +34,10 @@ $page_h = @$page_title ?: t::w('Developer panel', 'Әзірлеуші панел
 	<link rel="icon" type="image/svg+xml" href="<?=$A?>img/logo/berik-icon.svg">
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@200;300;400;600;700;800;900&display=swap">
 	<link rel="stylesheet" href="<?=$A?>pl/fontawesome/css/all.min.css">
-	<? foreach (array_merge(['anim', 'norm', 'main'], $page_css ?? [], ['berik_admin', 'berik_mobile']) as $c): ?>
-	<link rel="stylesheet" href="<?=$A?>css/<?=$c?>.css<?=$av("css/$c.css")?>">
+	<? foreach (array_merge(['anim', 'norm', 'main'], $page_css ?? [], ['berik_admin', 'berik_mobile']) as $css_f): ?>
+	<link rel="stylesheet" href="<?=$A?>css/<?=$css_f?>.css<?=$av("css/$css_f.css")?>">
 	<? endforeach ?>
-	<link rel="stylesheet" href="/assets/css/dev.css?v=<?=@filemtime(__DIR__ . '/../assets/css/dev.css')?>">
+	<link rel="stylesheet" href="/assets/css/dev.css?v=<?=@filemtime(DEV_ROOT . '/assets/css/dev.css')?>">
 	<script src="<?=$A?>pl/jquery.min.js"></script>
 	<script src="<?=$A?>pl/jquery.lazy.min.js"></script>
 	<script src="<?=$A?>pl/jquery.mask.min.js"></script>
@@ -103,10 +103,22 @@ $page_h = @$page_title ?: t::w('Developer panel', 'Әзірлеуші панел
 										<div class="menu_cih"><?=t::w('Recipe templates', 'Граммовка шаблондары')?></div>
 									</a>
 								<? endif ?>
+								<? if (dev::can('keys')): ?>
+									<a class="menu_ci" href="/keys/">
+										<div class="menu_cin"><i class="fal fa-key"></i></div>
+										<div class="menu_cih"><?=t::w('Keys', 'Кілттер')?></div>
+									</a>
+								<? endif ?>
 								<? if (dev::can('wa')): ?>
 									<a class="menu_ci" href="/wa/">
 										<div class="menu_cin"><i class="fab fa-whatsapp"></i></div>
 										<div class="menu_cih">WhatsApp</div>
+									</a>
+								<? endif ?>
+								<? if (dev::can('tg')): ?>
+									<a class="menu_ci" href="/tg/">
+										<div class="menu_cin"><i class="fab fa-telegram-plane"></i></div>
+										<div class="menu_cih"><?=t::w('Telegram bot', 'Telegram бот')?></div>
 									</a>
 								<? endif ?>
 								<? if (dev::can('team')): ?>

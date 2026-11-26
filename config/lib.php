@@ -12,7 +12,7 @@ class dev {
 	public static $methods = ['kaspi' => 'Kaspi', 'cash' => 'Қолма-қол', 'bank' => 'Шот', 'bonus' => 'Бонустан'];
 	// Тегін сынақ: әр компанияға бір рет, төлемдер тарихына method = 'trial', сомасы 0 болып жазылады
 	public static $trial_days = 14;
-	public static function method_name($k) { return $k == 'trial' ? t::w('Free trial', 'Тегін сынақ') : (self::$methods[$k] ?? $k); }
+	public static function method_name($k) { return $k == 'trial' ? t::w('Plan free', 'Free') : (self::$methods[$k] ?? $k); }
 
 	// Тіл: рөл мен төлем түрінің атаулары таңдалған тілге ауысады (config/core.php шақырады)
 	public static function i18n() {
@@ -35,13 +35,16 @@ class dev {
 		'sub_edit' => [1, 3],          // жазылым, төлем енгізу
 		'company_add' => [1, 3],       // жаңа компания тіркеу
 		'company_arh' => [1, 3],       // компанияны архивке салу / шығару
+		'company_edit' => [1, 2, 3],   // компания баптаулары (админде бұғатталғандары да): companies/settings.php
 		'pay_cancel' => [1],
 		'payments' => [1, 3],
 		'ref' => [1, 5],
 		'ref_pay' => [1],              // шақырушыға ақша беру
 		'partner' => [4],              // өз шақырған компаниялары мен бонусы
 		'ai' => [1, 2],
-		'wa' => [1, 2],               // WhatsApp растау коды (бүкіл жүйеге ортақ, админнің config/wa_conf.php)
+		'wa' => [1],                  // тек Создатель (иесі). WhatsApp растау коды (бүкіл жүйеге ортақ, админнің config/wa_conf.php)
+		'tg' => [1],                  // тек Создатель (иесі). Telegram бот: токен (sys_setting), webhook — dev/tg/
+		'keys' => [1],                // тек Создатель (иесі). жүйе кілттері (sys_setting): Claude, Drive, Apify, SMSC, 2GIS, кіру кілттері — dev/keys/
 		'tariffs' => [1],
 		'tpl' => [1, 2],
 		'team' => [1],
@@ -185,6 +188,36 @@ class dev {
 	public static function tariffs($all = false) {
 		return self::rows("select * from company_tariff " . ($all ? "" : "where arh = 0 ") . "order by number, id", 'id');
 	}
+	// Модульдер мен лимиттер (2026-11-18). tariff_id = 0 — тегін сынақ, оның лимиттері company_plan_conf-та
+	public static $lims = ['lim_kassa', 'lim_branch', 'lim_dish', 'lim_order_month'];
+	public static function modules() {
+		return self::rows("select * from company_module where arh = 0 order by sort, id", 'code');
+	}
+	// [tariff_id => [code => 1]]
+	public static function tariff_modules() {
+		$r = [];
+		foreach (self::rows("select tariff_id, module_code from company_tariff_module") as $x) $r[(int)$x['tariff_id']][$x['module_code']] = 1;
+		return $r;
+	}
+	public static function tariff_modules_save($tid, $codes) {
+		$tid = (int)$tid;
+		$ok = self::modules();
+		db::query("delete from company_tariff_module where tariff_id = '$tid'");
+		foreach ((array)$codes as $c) if (isset($ok[$c])) db::query("insert ignore into company_tariff_module (tariff_id, module_code) values ('$tid', '" . self::e($c) . "')");
+	}
+	public static function trial_lims() {
+		$r = [];
+		$c = self::rows("select k, v from company_plan_conf where k like 'trial_lim_%'", 'k');
+		foreach (self::$lims as $k) $r[$k] = (int)(@$c['trial_' . $k]['v']);
+		return $r;
+	}
+	public static function trial_lims_save($a) {
+		foreach (self::$lims as $k) db::query("replace into company_plan_conf (k, v) values ('trial_$k', '" . max(0, (int)@$a[$k]) . "')");
+	}
+	public static function lim_names() {
+		return ['lim_kassa' => t::w('Cash desks', 'Касса саны'), 'lim_branch' => t::w('Branches', 'Филиал саны'),
+			'lim_dish' => t::w('Dishes', 'Тағам саны'), 'lim_order_month' => t::w('Orders per month', 'Айына тапсырыс')];
+	}
 	public static function bonus_for($months) {
 		foreach (self::$bonus_months as $m => $b) if ($months >= $m) return $b;
 		return 0;
@@ -204,7 +237,7 @@ class dev {
 	public static function status($paid_until, $trial = false) {
 		if (!$paid_until) return ['none', t::w('No subscription', 'Жазылым жоқ'), null];
 		$days = (int)floor((strtotime($paid_until) - strtotime(date('Y-m-d'))) / 86400);
-		if ($trial) return $days < 0 ? ['debt', t::w('Trial ended', 'Сынақ бітті'), $days] : ['trial', t::w('Free trial', 'Тегін сынақ'), $days];
+		if ($trial) return $days < 0 ? ['debt', t::w('Trial ended', 'Сынақ бітті'), $days] : ['trial', t::w('Plan free', 'Free'), $days];
 		if ($days < 0) return ['debt', t::w('Expired', 'Мерзімі өтті'), $days];
 		if ($days <= 5) return ['soon', t::w('Ends soon', 'Жақында бітеді'), $days];
 		return ['paid', t::w('Paid', 'Төленген'), $days];
