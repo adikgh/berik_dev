@@ -94,6 +94,54 @@
 		<? endif ?>
 	</div>
 
+	<? // Бизнес түрі: карточкалар → не өзгереді → «Қолдану» (get.php?bt_apply). Админ /company/ бетіндегідей
+	if (bt::col('company', 'biz_type')): $bt_cur = (int)$c['biz_type']; ?>
+	<h2 class="cs_h2" id="bt"><i class="fal fa-store-alt"></i> <?=dev::h(bt::w('bt:Business type'))?> · <span class="hint"><?=dev::h(bt::w('bt:Current'))?>: <b><?=dev::h($bt_cur ? bt::name($bt_cur) : bt::w('bt:Not set'))?></b></span></h2>
+	<form class="card bt_box" data-post="get.php?bt_apply" data-ask="<?=dev::h(bt::w('bt:Apply'))?>?">
+		<input type="hidden" name="company_id" value="<?=$id?>">
+		<p class="hint mb"><?=dev::h(bt::w('bt:type_note'))?></p>
+		<div class="bt_grid">
+			<? foreach (bt::types() as $bid => $bt): ?>
+			<label class="bt_card<?=($bt_cur == $bid ? ' bt_sel' : '')?>"><input type="radio" name="biz_type" value="<?=$bid?>"<?=($bt_cur == $bid ? ' checked' : '')?><?=($edit ? '' : ' disabled')?>><span class="bt_ic"><?=$bt[1]?></span><span><b><?=dev::h(bt::name($bid))?></b><small><?=dev::h(bt::desc($bid))?></small></span></label>
+			<? endforeach ?>
+		</div>
+		<? foreach (bt::types() as $bid => $bt): $df = bt::diff($id, $bid); ?>
+		<div class="bt_diff" data-bt="<?=$bid?>" hidden>
+			<b><?=dev::h(bt::w('bt:Changes'))?> · <?=dev::h(bt::name($bid))?></b>
+			<? if (!$df): ?><p class="hint"><?=dev::h(bt::w('bt:No changes'))?></p><? else: ?>
+			<table class="tbl"><? foreach ($df as $d): ?><tr><td><?=dev::h($d[0])?></td><td><s><?=dev::h($d[1])?></s></td><td><b><?=dev::h($d[2])?></b></td></tr><? endforeach ?></table>
+			<? endif ?>
+			<p class="hint"><?=dev::h(bt::w('bt:Suggested plan'))?>: <b><?=dev::h($bt[2])?></b> · <?=dev::h(bt::w('bt:Suggested grammovka'))?>: <b><?=dev::h(bt::w('bt:' . $bt[3]))?></b> — <?=dev::h(bt::w('bt:hint_note'))?></p>
+		</div>
+		<? endforeach ?>
+		<? if ($edit): ?><button class="btn btn_g bt_apply" type="submit" disabled><i class="fal fa-check"></i><?=dev::h(bt::w('bt:Apply'))?></button><? endif ?>
+	</form>
+	<style>
+		.dv_c .bt_grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 12px; }
+		.dv_c .bt_card { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid #e6e8e4; border-radius: 12px; cursor: pointer; font-weight: 400; margin: 0; }
+		.dv_c .bt_card input { position: absolute; opacity: 0; pointer-events: none; }
+		.dv_c .bt_card.bt_sel { border-color: #0c8f59; background: #f3faf6; box-shadow: 0 0 0 1px #0c8f59 inset; }
+		.dv_c .bt_card:focus-within { box-shadow: 0 0 0 2px #0c8f59; }
+		.dv_c .bt_ic { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #f1f3f0; font-size: 20px; }
+		.dv_c .bt_card b { display: block; font-size: 14px; }
+		.dv_c .bt_card small { display: block; font-size: 12px; color: #767c78; line-height: 1.35; margin-top: 2px; }
+		.dv_c .bt_diff { margin: 0 0 12px; padding: 12px; border-radius: 12px; background: #f7f8f6; }
+		.dv_c .bt_diff[hidden] { display: none; }
+		.dv_c .bt_diff td { padding: 5px 8px 5px 0; font-size: 13px; }
+		.dv_c .bt_diff s { color: #9a9f9b; }
+		.dv_c .bt_diff td b { color: #08794b; }
+	</style>
+	<script>
+		document.addEventListener('change', function (e) {
+			var r = e.target; if (!r || r.name !== 'biz_type' || !r.closest('.bt_box')) return;
+			var f = r.closest('.bt_box');
+			f.querySelectorAll('.bt_card').forEach(function (c) { c.classList.toggle('bt_sel', c.contains(r)); });
+			f.querySelectorAll('.bt_diff').forEach(function (d) { d.hidden = d.getAttribute('data-bt') !== r.value; });
+			var b = f.querySelector('.bt_apply'); if (b) b.disabled = false;
+		});
+	</script>
+	<? endif ?>
+
 	<? // Telegram тобы: «Топқа қосу» → t.me/<бот>?startgroup=<бір реттік код> → бот топқа кірсе ID өзі жазылады (dev/tg/lib.php)
 	require_once dirname(__DIR__) . '/tg/lib.php';
 	$tg_ok = tg_cols_ok() && (bool)dev::row("SHOW TABLES LIKE 'sys_setting'");

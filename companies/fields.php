@@ -74,6 +74,10 @@ if (!function_exists('dev_cs_cols')) {
 	}
 }
 
+// Бизнес түрі (config/biz_types.php): тізімде тек белгі. Баптауды өзгерту — «Бизнес түрі» картасындағы «Қолдану»
+require_once dirname(__DIR__) . '/config/biz_types.php';
+$cs_bt = []; foreach (bt::types() as $bid => $bt) { $bw = bt::words()['bt:' . $bt[0]]; $cs_bt[$bid] = [$bw[1], $bw[0]]; }
+
 $cs_types = [1 => ['Delivery', 'Жеткізу'], 2 => ['Takeaway', 'Өзі алып кету'], 4 => ['Cafe', 'Кафе'], 3 => ['Service', 'Сервис']];
 $cs_pays = ['transfer' => ['Transfer', 'Аударым'], 'qr' => ['Kaspi QR', 'Kaspi QR'], 'cash' => ['Cash', 'Қолма-қол'], 'mix' => ['Mixed', 'Аралас'], 'unpaid' => ['Unpaid', 'Төленбеген']];
 
@@ -85,6 +89,7 @@ return [
 			'city' => ['l' => ['City', 'Қала']],
 			'code' => ['l' => ['Company code', 'Компания коды'], 'n' => ['Used in links and sign-in. Change it carefully.', 'Сілтеме мен кіруде қолданылады. Абайлап өзгертіңіз.']],
 			'number' => ['l' => ['Number', 'Нөмірі']],
+			'biz_type' => ['t' => 'sel', 'l' => ['Business type', 'Бизнес түрі'], 'o' => $cs_bt, 'n' => ['Only the mark. To change the settings, use «Apply» in the Business type card.', 'Тек белгі. Баптауларды өзгерту үшін «Бизнес түрі» картасындағы «Қолдану» батырмасын басыңыз.']],
 			'ya_city' => ['l' => ['Yandex city', 'Яндекс қаласы'], 'n' => ['City name for Yandex maps and delivery', 'Яндекс карта мен жеткізуге арналған қала атауы']],
 		]],
 		'types' => ['fa-list-ul', ['Order types', 'Тапсырыс түрлері'], [

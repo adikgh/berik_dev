@@ -1,0 +1,298 @@
+<?
+// Бизнес түрі шаблондары (2026-12-05). Бұл файл adm, dev, pos, dlv сайттарының config/ ішінде БІРДЕЙ.
+// bt::types()  — 11 түр (id өзгермейді). bt::preset($id) — баптау мәндері. bt::feats($id) — сайттардағы мүмкіндіктер.
+// bt::load($cid) — company.biz_type оқиды. bt_has('tables') — мүмкіндік қосулы ма. biz_type NULL болса — бәрі қосулы (бұрынғыдай).
+// bt::diff($cid, $id) — не өзгереді (ескі → жаңа). bt::apply($cid, $id) — тек баптау бағандары (базада бар болса).
+// Өнім, тапсырыс, қызметкер, клиент деректеріне тимейді. Сөздер site_word-қа 5 тілде өзі жазылады (bt::VER).
+
+if (!class_exists('bt', false)) {
+
+class bt {
+	const VER = 'bt:_v1';
+	public static $cid = 0;
+	public static $type = null;
+	private static $seeded = false;
+	private static $cols = [];
+
+	// [id => [key, emoji, тариф, граммовка]]
+	public static function types() {
+		return [
+			1 => ['sushi', '🍣', 'Pro', 'std'],
+			2 => ['cafe', '☕', 'Start', 'eco'],
+			3 => ['restaurant', '🍽️', 'Max', 'prem'],
+			4 => ['lavash', '🌯', 'Start', 'eco'],
+			5 => ['burger', '🍔', 'Start', 'eco'],
+			6 => ['pizza', '🍕', 'Pro', 'std'],
+			7 => ['express', '🍦', 'Start', 'eco'],
+			8 => ['foodcourt', '🛎️', 'Start', 'eco'],
+			9 => ['pastry', '🎂', 'Start', 'eco'],
+			10 => ['catering', '🥂', 'Pro', 'eco'],
+			11 => ['wholesale', '📦', 'Pro', 'eco'],
+		];
+	}
+
+	// Сайттардағы мүмкіндіктер. Тізімде жоқ мүмкіндік — қосулы.
+	public static function feats($id) {
+		$all = ['delivery', 'pickup', 'tables', 'kitchen', 'dist', 'qr', 'qr_order', 'order_number_call', 'preorder_date', 'guests', 'weight_kg', 'debt', 'prepay', 'multi_cart'];
+		$on = [
+			1 => ['delivery', 'pickup', 'kitchen', 'dist', 'qr', 'qr_order', 'prepay'],
+			2 => ['delivery', 'pickup', 'tables', 'kitchen', 'qr', 'qr_order', 'multi_cart'],
+			3 => ['delivery', 'pickup', 'tables', 'kitchen', 'qr', 'multi_cart'],
+			4 => ['delivery', 'pickup', 'kitchen', 'dist', 'qr', 'qr_order', 'multi_cart'],
+			5 => ['delivery', 'pickup', 'tables', 'kitchen', 'dist', 'qr', 'qr_order', 'multi_cart'],
+			6 => ['delivery', 'pickup', 'tables', 'kitchen', 'dist', 'qr', 'qr_order', 'multi_cart'],
+			7 => ['pickup', 'qr', 'qr_order'],
+			8 => ['pickup', 'kitchen', 'qr', 'qr_order', 'order_number_call'],
+			9 => ['delivery', 'pickup', 'kitchen', 'dist', 'qr', 'qr_order', 'preorder_date', 'prepay'],
+			10 => ['delivery', 'pickup', 'tables', 'kitchen', 'dist', 'qr', 'preorder_date', 'guests', 'prepay'],
+			11 => ['delivery', 'pickup', 'dist', 'weight_kg', 'debt'],
+		];
+		$r = array_fill_keys($all, false);
+		foreach (isset($on[$id]) ? $on[$id] : $all as $f) $r[$f] = true;
+		return $r;
+	}
+
+	// Баптау мәндері: type_def (1 Жеткізу, 2 Өзімен, 4 Залда), чек ені, касса қатарлары, кэшбэк, QR
+	public static function preset($id) {
+		$f = self::feats($id);
+		$p = [
+			'type_def' => [1 => 1, 2 => 4, 3 => 4, 4 => 2, 5 => 2, 6 => 1, 7 => 2, 8 => 2, 9 => 2, 10 => 1, 11 => 1][$id],
+			'width' => [1 => 80, 2 => 58, 3 => 80, 4 => 58, 5 => 58, 6 => 80, 7 => 58, 8 => 58, 9 => 58, 10 => 80, 11 => 80][$id],
+			'multi_cart_max' => [2 => 3, 3 => 10, 4 => 2, 5 => 2, 6 => 2][$id] ?? 0,
+			'cashback' => in_array($id, [1, 3, 5, 6, 9]),
+			'gift' => [2 => 10, 6 => 5, 7 => 6][$id] ?? 0, // кеңес қана: сыйлық тағамын адам өзі таңдайды
+			'big_number' => $f['order_number_call'] ? 1 : 0,
+		];
+		$p['delivery'] = $f['delivery'] ? 1 : 0;
+		$p['yourself'] = $f['pickup'] ? 1 : 0;
+		$p['coffee'] = $f['tables'] ? 1 : 0;
+		$p['qr_on'] = $f['qr'] ? null : 0;     // null = өзгермейді (мәзірді адам өзі ашады)
+		$p['order_on'] = $f['qr_order'] ? 1 : 0;
+		return $p;
+	}
+
+	// ---- база ----
+	private static function q($sql) { try { return db::query($sql); } catch (Throwable $e) { return false; } }
+	private static function row($sql) { $q = self::q($sql); return $q && $q !== true ? mysqli_fetch_assoc($q) : null; }
+	public static function tb($t) {
+		$k = '#'.$t;
+		if (!isset(self::$cols[$k])) { $q = self::q("SHOW TABLES LIKE '$t'"); self::$cols[$k] = $q && mysqli_num_rows($q) > 0; }
+		return self::$cols[$k];
+	}
+	public static function col($t, $c) {
+		if (!isset(self::$cols[$t])) {
+			self::$cols[$t] = [];
+			if (self::tb($t)) { $q = self::q("SHOW COLUMNS FROM `$t`"); while ($q && $x = mysqli_fetch_assoc($q)) self::$cols[$t][$x['Field']] = 1; }
+		}
+		return isset(self::$cols[$t][$c]);
+	}
+
+	// ---- компания түрі ----
+	public static function load($cid) {
+		self::$cid = (int)$cid; self::$type = null;
+		if (!self::$cid || !self::col('company', 'biz_type')) return null;
+		$r = self::row("select biz_type from company where id = '".self::$cid."'");
+		$t = $r ? (int)$r['biz_type'] : 0;
+		self::$type = isset(self::types()[$t]) ? $t : null;
+		return self::$type;
+	}
+	public static function has($f) {
+		if (!self::$type) return true;
+		$fl = self::feats(self::$type);
+		return !isset($fl[$f]) || $fl[$f];
+	}
+
+	// ---- сөздер ----
+	public static function w($k) {
+		$W = self::words();
+		if (!self::$seeded) { self::$seeded = true; self::seed($W); }
+		$def = isset($W[$k]) ? $W[$k][0] : $k;
+		return class_exists('t', false) ? t::w($k, $def) : $def;
+	}
+	public static function name($id) { $t = self::types(); return isset($t[$id]) ? self::w('bt:'.$t[$id][0]) : ''; }
+	public static function desc($id) { $t = self::types(); return isset($t[$id]) ? self::w('bt:'.$t[$id][0].' d') : ''; }
+	private static function seed($W) {
+		if (!self::tb('site_word') || self::row("select id from site_word where name = '".self::VER."' and lang = 'kz'")) return;
+		$vals = []; $lg = ['kz', 'en', 'ru', 'uz', 'ky'];
+		foreach ($W as $k => $tr) foreach ($lg as $i => $l) if (isset($tr[$i]) && $tr[$i] !== '')
+			$vals[] = "('".mysqli_real_escape_string(db::$connect, $k)."', '$l', '".mysqli_real_escape_string(db::$connect, $tr[$i])."')";
+		$vals[] = "('".self::VER."', 'kz', '1')";
+		foreach (array_chunk($vals, 100) as $ch) self::q("INSERT IGNORE INTO site_word (`name`, `lang`, `txt`) VALUES ".implode(', ', $ch));
+		if (class_exists('t', false) && property_exists('t', 'words')) t::$words = null;
+	}
+
+	// ---- не өзгереді ----
+	// [[атауы, ескі, жаңа], ...] — тек өзгеретіндері
+	public static function diff($cid, $id) {
+		$cid = (int)$cid; $id = (int)$id;
+		if (!$cid || !isset(self::types()[$id])) return [];
+		$p = self::preset($id); $r = [];
+		$c = self::row("select * from company where id = '$cid'") ?: [];
+		$on = function ($v) { return $v ? self::w('bt:On') : self::w('bt:Off'); };
+		$tn = function ($v) { return self::w([1 => 'bt:Delivery', 2 => 'bt:Takeaway', 3 => 'bt:Service', 4 => 'bt:Hall'][(int)$v] ?? 'bt:Delivery'); };
+		$add = function ($l, $o, $n) use (&$r) { if ((string)$o !== (string)$n) $r[] = [$l, $o, $n]; };
+
+		if (self::col('company', 'biz_type')) $add(self::w('bt:Business type'), (int)@$c['biz_type'] ? self::name((int)$c['biz_type']) : '—', self::name($id));
+		foreach (['delivery' => 'bt:Delivery', 'yourself' => 'bt:Takeaway', 'coffee' => 'bt:Hall'] as $k => $l)
+			if (self::col('company', $k)) $add(self::w($l), $on((int)@$c[$k]), $on($p[$k]));
+		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$c['type_def']), $tn($p['type_def']));
+		if (self::col('company', 'multi_cart')) $add(self::w('bt:Multi cart'), (int)@$c['multi_cart'] ? (int)@$c['multi_cart_max'] : $on(0), $p['multi_cart_max'] ?: $on(0));
+		if ($p['cashback'] && self::col('company', 'cashback_percent') && (float)@$c['cashback_percent'] <= 0) $add(self::w('bt:Cashback'), $on(0), '5%');
+		// чек ені: барлық точка
+		if (self::col('company_branch', 'print_width')) {
+			$q = self::q("select name, print_width from company_branch where company_id = '$cid'");
+			while ($q && $b = mysqli_fetch_assoc($q)) $add(self::w('bt:Receipt width').' · '.$b['name'], in_array((int)$b['print_width'], [58, 80]) ? (int)$b['print_width'].' мм' : self::w('bt:Auto'), $p['width'].' мм');
+		}
+		if (self::tb('company_receipt')) {
+			$rc = self::row("select cfg from company_receipt where company_id = '$cid'");
+			$j = $rc ? json_decode((string)$rc['cfg'], true) : [];
+			if (!is_array($j)) $j = [];
+			if (!empty($j['width']) && (int)$j['width'] != $p['width']) $add(self::w('bt:Receipt width'), (int)$j['width'].' мм', $p['width'].' мм');
+			$add(self::w('bt:Big number'), $on(!empty($j['big_number'])), $on($p['big_number']));
+		}
+		// QR мәзір
+		if (self::tb('company_menu')) {
+			$m = self::row("select * from company_menu where company_id = '$cid'");
+			$cur = $m ?: ['is_on' => 0, 'order_on' => 1, 'delivery_on' => 1, 'pickup_on' => 1, 'table_on' => 1];
+			if ($p['qr_on'] === 0) $add(self::w('bt:QR menu'), $on((int)$cur['is_on']), $on(0));
+			$add(self::w('bt:QR ordering'), (int)$cur['order_on'] ? self::w('bt:Ordering') : self::w('bt:View only'), $p['order_on'] ? self::w('bt:Ordering') : self::w('bt:View only'));
+			foreach (['delivery_on' => 'delivery', 'pickup_on' => 'yourself', 'table_on' => 'coffee'] as $k => $pk)
+				$add(self::w('bt:QR').' · '.self::w(['delivery_on' => 'bt:Delivery', 'pickup_on' => 'bt:Takeaway', 'table_on' => 'bt:Tables'][$k]), $on((int)$cur[$k]), $on($p[$pk]));
+		}
+		// Kaspi предоплата (тек қосулы болса және сомасы бар болса)
+		if (self::feats($id)['prepay'] && self::tb('company_xpay')) {
+			$x = self::row("select allow_prepay, prepay_sum from company_xpay where company_id = '$cid'");
+			if ($x && (int)$x['prepay_sum'] > 0) $add(self::w('bt:Online prepay'), $on((int)$x['allow_prepay']), $on(1));
+		}
+		return $r;
+	}
+
+	// ---- қолдану ----
+	public static function apply($cid, $id) {
+		$cid = (int)$cid; $id = (int)$id;
+		if (!$cid || !isset(self::types()[$id])) return false;
+		$p = self::preset($id);
+		$c = self::row("select * from company where id = '$cid'");
+		if (!$c) return false;
+		$set = [];
+		if (self::col('company', 'biz_type')) $set[] = "biz_type = '$id'";
+		foreach (['delivery', 'yourself', 'coffee', 'type_def'] as $k) if (self::col('company', $k)) $set[] = "`$k` = '".(int)$p[$k]."'";
+		if (self::col('company', 'multi_cart')) $set[] = "multi_cart = '".($p['multi_cart_max'] ? 1 : 0)."'";
+		if ($p['multi_cart_max'] && self::col('company', 'multi_cart_max')) $set[] = "multi_cart_max = '".(int)$p['multi_cart_max']."'";
+		// кэшбэк тек өшік болса қосылады (бар баптау өзгермейді, ешқашан өшірілмейді)
+		if ($p['cashback'] && self::col('company', 'cashback_percent') && (float)$c['cashback_percent'] <= 0) {
+			$set[] = "cashback_percent = '5'";
+			if (self::col('company', 'cashback_from') && empty($c['cashback_from'])) $set[] = "cashback_from = now()";
+		}
+		if ($set) self::q("update company set ".implode(', ', $set)." where id = '$cid'");
+
+		if (self::col('company_branch', 'print_width')) self::q("update company_branch set print_width = '".(int)$p['width']."' where company_id = '$cid'");
+
+		if (self::tb('company_receipt')) {
+			$rc = self::row("select cfg from company_receipt where company_id = '$cid'");
+			$j = $rc ? json_decode((string)$rc['cfg'], true) : [];
+			if (!is_array($j)) $j = [];
+			if (!empty($j['width'])) $j['width'] = (int)$p['width'];
+			$j['big_number'] = (int)$p['big_number'];
+			$js = mysqli_real_escape_string(db::$connect, json_encode($j, JSON_UNESCAPED_UNICODE));
+			if ($rc) self::q("update company_receipt set cfg = '$js', upd_dt = now() where company_id = '$cid'");
+			elseif ($p['big_number']) self::q("insert into company_receipt (company_id, cfg, upd_dt) values ('$cid', '$js', now())");
+		}
+
+		if (self::tb('company_menu')) {
+			$m = self::row("select company_id from company_menu where company_id = '$cid'");
+			$ms = ['order_on' => $p['order_on'], 'delivery_on' => $p['delivery'], 'pickup_on' => $p['yourself'], 'table_on' => $p['coffee']];
+			if ($p['qr_on'] === 0) $ms['is_on'] = 0;
+			$u = []; foreach ($ms as $k => $v) if (self::col('company_menu', $k)) $u[] = "`$k` = '".(int)$v."'";
+			if ($m) { if ($u) self::q("update company_menu set ".implode(', ', $u).(self::col('company_menu', 'upd_dt') ? ", upd_dt = now()" : '')." where company_id = '$cid'"); }
+			else {
+				$ms['is_on'] = 0; $ks = ['company_id']; $vs = ["'$cid'"];
+				foreach ($ms as $k => $v) if (self::col('company_menu', $k)) { $ks[] = "`$k`"; $vs[] = "'".(int)$v."'"; }
+				self::q("insert into company_menu (".implode(', ', $ks).") values (".implode(', ', $vs).")");
+			}
+		}
+
+		if (self::feats($id)['prepay'] && self::tb('company_xpay')) self::q("update company_xpay set allow_prepay = 1, upd_dt = now() where company_id = '$cid' and prepay_sum > 0");
+
+		if (self::$cid == $cid) self::$type = $id;
+		return true;
+	}
+
+	// [kz, en, ru, uz, ky]
+	public static function words() {
+		return [
+			'bt:Business type' => ['Бизнес түрі', 'Business type', 'Тип бизнеса', 'Biznes turi', 'Бизнес түрү'],
+			'bt:Choose type' => ['Бизнес түрін таңдау', 'Choose business type', 'Выбор типа бизнеса', 'Biznes turini tanlash', 'Бизнес түрүн тандоо'],
+			'bt:type_note' => ['Түрді таңдасаңыз, касса, QR мәзір, чек және басқа баптаулар соған сай қойылады. Өнімдер, тапсырыстар, қызметкерлер мен клиенттер өзгермейді.', 'Pick a type and the cashbox, QR menu, receipt and other settings are set to match. Products, orders, staff and clients do not change.', 'Выберите тип, и касса, QR-меню, чек и другие настройки подстроятся под него. Товары, заказы, сотрудники и клиенты не меняются.', 'Turni tanlasangiz, kassa, QR menyu, chek va boshqa sozlamalar shunga moslanadi. Mahsulotlar, buyurtmalar, xodimlar va mijozlar o‘zgarmaydi.', 'Түрүн тандасаңыз, касса, QR меню, чек жана башка жөндөөлөр ага ылайык коюлат. Товарлар, буйрутмалар, кызматкерлер жана кардарлар өзгөрбөйт.'],
+			'bt:Current' => ['Қазіргі', 'Current', 'Текущий', 'Hozirgi', 'Азыркы'],
+			'bt:Not set' => ['Таңдалмаған', 'Not chosen', 'Не выбран', 'Tanlanmagan', 'Тандалган эмес'],
+			'bt:Changes' => ['Не өзгереді', 'What will change', 'Что изменится', 'Nima o‘zgaradi', 'Эмне өзгөрөт'],
+			'bt:No changes' => ['Баптаулар осы түрге сай тұр, өзгеріс жоқ.', 'Settings already match this type.', 'Настройки уже подходят под этот тип.', 'Sozlamalar allaqachon shu turga mos.', 'Жөндөөлөр бул түргө ылайык турат.'],
+			'bt:Apply' => ['Қолдану', 'Apply', 'Применить', 'Qo‘llash', 'Колдонуу'],
+			'bt:Applied' => ['Бизнес түрі қолданылды', 'Business type applied', 'Тип бизнеса применён', 'Biznes turi qo‘llandi', 'Бизнес түрү колдонулду'],
+			'bt:Pick first' => ['Алдымен түрді таңдаңыз', 'Pick a type first', 'Сначала выберите тип', 'Avval turni tanlang', 'Адегенде түрүн тандаңыз'],
+			'bt:Suggested plan' => ['Ұсынылатын тариф', 'Suggested plan', 'Рекомендуемый тариф', 'Tavsiya etilgan tarif', 'Сунушталган тариф'],
+			'bt:Suggested grammovka' => ['Граммовка шаблоны', 'Portion template', 'Шаблон граммовки', 'Grammovka shabloni', 'Граммовка үлгүсү'],
+			'bt:Suggested gift' => ['Сыйлық ұсынысы: әр {n}-ші тапсырыс тегін. Сыйлық тағамын «Сыйлық» бетінде таңдаңыз.', 'Gift idea: every {n}th order free. Pick the gift dish on the Gift page.', 'Идея подарка: каждый {n}-й заказ бесплатно. Блюдо-подарок выберите на странице «Подарок».', 'Sovg‘a g‘oyasi: har {n}-buyurtma bepul. Sovg‘a taomini «Sovg‘a» sahifasida tanlang.', 'Белек сунушу: ар {n}-буйрутма акысыз. Белек тамакты «Белек» барагында тандаңыз.'],
+			'bt:hint_note' => ['Тариф пен граммовка тек кеңес, өзі өзгермейді.', 'Plan and portion template are only hints and do not change.', 'Тариф и граммовка только подсказка, сами не меняются.', 'Tarif va grammovka faqat maslahat, o‘zi o‘zgarmaydi.', 'Тариф жана граммовка кеңеш гана, өзү өзгөрбөйт.'],
+			'bt:std' => ['Стандарт', 'Standard', 'Стандарт', 'Standart', 'Стандарт'],
+			'bt:eco' => ['Эконом', 'Economy', 'Эконом', 'Ekonom', 'Эконом'],
+			'bt:prem' => ['Премиум', 'Premium', 'Премиум', 'Premium', 'Премиум'],
+			'bt:On' => ['Қосулы', 'On', 'Вкл.', 'Yoqilgan', 'Күйүк'],
+			'bt:Off' => ['Өшірулі', 'Off', 'Выкл.', 'O‘chirilgan', 'Өчүк'],
+			'bt:Auto' => ['Автомат', 'Auto', 'Авто', 'Avto', 'Автомат'],
+			'bt:Delivery' => ['Жеткізу', 'Delivery', 'Доставка', 'Yetkazib berish', 'Жеткирүү'],
+			'bt:Takeaway' => ['Өзімен алып кету', 'Takeaway', 'С собой', 'Olib ketish', 'Алып кетүү'],
+			'bt:Hall' => ['Залда (үстел)', 'Dine-in (tables)', 'В зале (столы)', 'Zalda (stol)', 'Залда (үстөл)'],
+			'bt:Service' => ['Сервис', 'Service', 'Сервис', 'Servis', 'Сервис'],
+			'bt:Tables' => ['Үстелге', 'To the table', 'К столу', 'Stolga', 'Үстөлгө'],
+			'bt:Default type' => ['Кассада бірінші түр', 'First type at the cashbox', 'Первый тип в кассе', 'Kassada birinchi tur', 'Кассада биринчи түр'],
+			'bt:Multi cart' => ['Бірнеше касса қатары', 'Several carts', 'Несколько корзин', 'Bir nechta savat', 'Бир нече себет'],
+			'bt:Cashback' => ['Кэшбэк', 'Cashback', 'Кэшбэк', 'Keshbek', 'Кэшбэк'],
+			'bt:Receipt width' => ['Чек ені', 'Receipt width', 'Ширина чека', 'Chek kengligi', 'Чектин туурасы'],
+			'bt:Big number' => ['Чекте үлкен нөмір', 'Big number on the receipt', 'Крупный номер в чеке', 'Chekda katta raqam', 'Чекте чоң номер'],
+			'bt:QR' => ['QR', 'QR', 'QR', 'QR', 'QR'],
+			'bt:QR menu' => ['QR мәзір', 'QR menu', 'QR-меню', 'QR menyu', 'QR меню'],
+			'bt:QR ordering' => ['QR мәзірден тапсырыс', 'Ordering from the QR menu', 'Заказ из QR-меню', 'QR menyudan buyurtma', 'QR менюдан буйрутма'],
+			'bt:Ordering' => ['Тапсырыс беріледі', 'Ordering', 'Можно заказать', 'Buyurtma beriladi', 'Буйрутма берилет'],
+			'bt:View only' => ['Тек көру', 'View only', 'Только просмотр', 'Faqat ko‘rish', 'Көрүү гана'],
+			'bt:Online prepay' => ['Kaspi предоплата', 'Kaspi prepayment', 'Предоплата Kaspi', 'Kaspi oldindan to‘lov', 'Kaspi алдын ала төлөм'],
+			'bt:Off for type' => ['Бұл бизнес түрінде бұл бөлім өшірулі', 'This section is off for your business type', 'Этот раздел выключен для вашего типа бизнеса', 'Bu bo‘lim biznes turingiz uchun o‘chirilgan', 'Бул бөлүм бизнес түрүңүз үчүн өчүк'],
+			'bt:Change type' => ['Түрін «Компания баптаулары» → «Бизнес түрі» бетінде өзгертуге болады.', 'You can change the type in Company settings → Business type.', 'Тип можно изменить в «Настройки компании» → «Тип бизнеса».', 'Turini «Kompaniya sozlamalari» → «Biznes turi» bo‘limida o‘zgartirish mumkin.', 'Түрүн «Компаниянын жөндөөлөрү» → «Бизнес түрү» бөлүмүндө өзгөртсө болот.'],
+			'bt:Guests' => ['Қонақ саны', 'Guests', 'Гостей', 'Mehmonlar soni', 'Конок саны'],
+			'bt:Event date' => ['Іс-шара күні', 'Event date', 'Дата мероприятия', 'Tadbir sanasi', 'Иш-чара күнү'],
+			'bt:Order ready' => ['Дайын — шақыру', 'Ready — call', 'Готов — позвать', 'Tayyor — chaqirish', 'Даяр — чакыруу'],
+			'bt:Order number' => ['Тапсырыс нөмірі', 'Order number', 'Номер заказа', 'Buyurtma raqami', 'Буйрутма номери'],
+			'bt:Debt' => ['Қарызға', 'On credit', 'В долг', 'Qarzga', 'Карызга'],
+			'rc:Big number' => ['Нөмір өте ірі (нөмірмен шақыру үшін)', 'Extra large number (to call by number)', 'Очень крупный номер (вызов по номеру)', 'Juda katta raqam (raqam bilan chaqirish uchun)', 'Өтө чоң номер (номер менен чакыруу үчүн)'],
+			'bt:ob d' => ['Түрін таңдасаңыз, баптаулар соған сай өзі қойылады', 'Pick your type and settings are set to match', 'Выберите тип, и настройки подстроятся сами', 'Turni tanlang, sozlamalar o‘zi moslanadi', 'Түрүн тандаңыз, жөндөөлөр өзү коюлат'],
+
+			'bt:sushi' => ['Суши', 'Sushi', 'Суши', 'Sushi', 'Суши'],
+			'bt:sushi d' => ['Суши мен роллдар: негізі жеткізу, курьер мен раздача, предоплата, кэшбэк.', 'Sushi and rolls: mostly delivery, couriers and dispatch, prepayment, cashback.', 'Суши и роллы: в основном доставка, курьеры и раздача, предоплата, кэшбэк.', 'Sushi va rollar: asosan yetkazib berish, kuryer va tarqatish, oldindan to‘lov, keshbek.', 'Суши жана роллдор: негизинен жеткирүү, курьер жана раздача, алдын ала төлөм, кэшбэк.'],
+			'bt:cafe' => ['Кафе', 'Cafe', 'Кафе', 'Kafe', 'Кафе'],
+			'bt:cafe d' => ['Кофейня, асхана, шайхана, ұлттық тағамдар, шашлычная: зал, үстелдер, бірнеше қатар.', 'Coffee shop, canteen, tea house, national food, grill: hall, tables, several carts.', 'Кофейня, столовая, чайхана, национальная кухня, шашлычная: зал, столы, несколько корзин.', 'Qahvaxona, oshxona, choyxona, milliy taomlar, kabobxona: zal, stollar, bir nechta savat.', 'Кофейня, ашкана, чайкана, улуттук тамактар, шашлычная: зал, үстөлдөр, бир нече себет.'],
+			'bt:restaurant' => ['Ресторан', 'Restaurant', 'Ресторан', 'Restoran', 'Ресторан'],
+			'bt:restaurant d' => ['Үлкен ресторан: зал мен үстелдер, 10 қатарға дейін, QR мәзір тек көру үшін.', 'Large restaurant: hall and tables, up to 10 carts, QR menu for viewing.', 'Большой ресторан: зал и столы, до 10 корзин, QR-меню только для просмотра.', 'Katta restoran: zal va stollar, 10 tagacha savat, QR menyu faqat ko‘rish uchun.', 'Чоң ресторан: зал жана үстөлдөр, 10 себетке чейин, QR меню көрүү үчүн гана.'],
+			'bt:lavash' => ['Лаваш / донер', 'Lavash / doner', 'Лаваш / донер', 'Lavash / doner', 'Лаваш / донер'],
+			'bt:lavash d' => ['Тез дайындалады: негізі өзімен алып кету, жеткізу бар, үстел таңдау жоқ.', 'Fast food: mostly takeaway, delivery too, no table choice.', 'Быстро: в основном с собой, есть доставка, без выбора стола.', 'Tez tayyorlanadi: asosan olib ketish, yetkazish ham bor, stol tanlash yo‘q.', 'Тез даярдалат: негизинен алып кетүү, жеткирүү бар, үстөл тандоо жок.'],
+			'bt:burger' => ['Бургерная', 'Burger place', 'Бургерная', 'Burgerxona', 'Бургерная'],
+			'bt:burger d' => ['Бургер: өзімен алып кету, зал мен жеткізу, кэшбэк.', 'Burgers: takeaway, hall and delivery, cashback.', 'Бургеры: с собой, зал и доставка, кэшбэк.', 'Burger: olib ketish, zal va yetkazish, keshbek.', 'Бургер: алып кетүү, зал жана жеткирүү, кэшбэк.'],
+			'bt:pizza' => ['Пиццерия', 'Pizzeria', 'Пиццерия', 'Pitsseriya', 'Пиццерия'],
+			'bt:pizza d' => ['Пицца: негізі жеткізу, зал, курьер, кэшбэк және әр 5-ші пицца сыйлық.', 'Pizza: mostly delivery, hall, couriers, cashback and every 5th pizza free.', 'Пицца: в основном доставка, зал, курьеры, кэшбэк и каждая 5-я пицца в подарок.', 'Pitsa: asosan yetkazish, zal, kuryer, keshbek va har 5-pitsa sovg‘a.', 'Пицца: негизинен жеткирүү, зал, курьер, кэшбэк жана ар 5-пицца белек.'],
+			'bt:express' => ['Экспресс-точка', 'Express point', 'Экспресс-точка', 'Ekspress nuqta', 'Экспресс-точка'],
+			'bt:express d' => ['Балмұздақ, дайын сусын, кофе: отыратын орын жоқ, үстел таңдалмайды, жеткізу жоқ.', 'Ice cream, ready drinks, coffee: no seating, no table choice, no delivery.', 'Мороженое, готовые напитки, кофе: без посадки, без выбора стола, без доставки.', 'Muzqaymoq, tayyor ichimlik, qahva: o‘tirish joyi yo‘q, stol tanlanmaydi, yetkazish yo‘q.', 'Балмуздак, даяр суусундук, кофе: отуруучу орун жок, үстөл тандалбайт, жеткирүү жок.'],
+			'bt:foodcourt' => ['Фудкорт точкасы', 'Food court point', 'Точка на фудкорте', 'Fudkort nuqtasi', 'Фудкорт точкасы'],
+			'bt:foodcourt d' => ['Ортақ зал, үстел таңдалмайды: тапсырыс дайын болғанда нөмірімен шақырылады.', 'Shared hall, no table choice: the order is called by number when ready.', 'Общий зал, без выбора стола: заказ вызывают по номеру, когда готов.', 'Umumiy zal, stol tanlanmaydi: buyurtma tayyor bo‘lganda raqami bilan chaqiriladi.', 'Жалпы зал, үстөл тандалбайт: буйрутма даяр болгондо номери менен чакырылат.'],
+			'bt:pastry' => ['Кондитерская', 'Pastry shop', 'Кондитерская', 'Qandolatxona', 'Кондитердик'],
+			'bt:pastry d' => ['Торт пен десерт: күні белгіленген алдын ала тапсырыс, предоплата, кэшбэк.', 'Cakes and desserts: preorders with a date, prepayment, cashback.', 'Торты и десерты: предзаказы с датой, предоплата, кэшбэк.', 'Tort va desertlar: sanasi bilan oldindan buyurtma, oldindan to‘lov, keshbek.', 'Торт жана десерттер: күнү белгиленген алдын ала буйрутма, алдын ала төлөм, кэшбэк.'],
+			'bt:catering' => ['Кейтеринг / банкет', 'Catering / banquet', 'Кейтеринг / банкет', 'Ketering / banket', 'Кейтеринг / банкет'],
+			'bt:catering d' => ['Іс-шара күні, қонақ саны, 50% предоплата, негізі жеткізу не шығу.', 'Event date, guest count, 50% prepayment, mostly delivery or on-site.', 'Дата мероприятия, число гостей, предоплата 50%, в основном доставка или выезд.', 'Tadbir sanasi, mehmonlar soni, 50% oldindan to‘lov, asosan yetkazish yoki chiqish.', 'Иш-чара күнү, конок саны, 50% алдын ала төлөм, негизинен жеткирүү же чыгуу.'],
+			'bt:wholesale' => ['Опт / қойма', 'Wholesale / warehouse', 'Опт / склад', 'Ulgurji / ombor', 'Дүң / кампа'],
+			'bt:wholesale d' => ['Азық-түлік көтерме саудасы: кг мен дана, қарызға сату, жеткізу, накладной мен қалдық. QR мен кухня жоқ.', 'Wholesale food: kg and pieces, sales on credit, delivery, waybills and stock. No QR, no kitchen.', 'Оптовая торговля продуктами: кг и штуки, продажа в долг, доставка, накладные и остатки. Без QR и кухни.', 'Oziq-ovqat ulgurji savdosi: kg va dona, qarzga sotish, yetkazish, yuk xati va qoldiq. QR va oshxona yo‘q.', 'Азык-түлүк дүң соодасы: кг жана даана, карызга сатуу, жеткирүү, накладной жана калдык. QR жана ашкана жок.'],
+		];
+	}
+}
+
+function bt_has($f) { return bt::has($f); }
+
+}

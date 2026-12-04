@@ -132,6 +132,18 @@
 		out(['ok' => true, 'msg' => t::w('Saved', 'Сақталды')]);
 	}
 
+	// Бизнес түрі: шаблонды қолдану (config/biz_types.php). Өнім, тапсырыс, қызметкер, клиентке тимейді
+	if (isset($_GET['bt_apply'])) {
+		if (!dev::can('company_edit')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);
+		require_once dirname(__DIR__) . '/config/biz_types.php';
+		$cid = (int)@$_POST['company_id']; $bid = (int)@$_POST['biz_type'];
+		if (!dev::row("select id from company where id = '$cid'")) out(['ok' => false, 'msg' => t::w('Company not found', 'Компания табылмады')]);
+		if (!bt::col('company', 'biz_type')) out(['ok' => false, 'msg' => t::w('Add the business type SQL to the database first', 'Алдымен базаға бизнес түрі SQL-ын қосыңыз')]);
+		if (!isset(bt::types()[$bid])) out(['ok' => false, 'msg' => bt::w('bt:Pick first')]);
+		bt::apply($cid, $bid);
+		out(['ok' => true, 'msg' => bt::w('bt:Applied'), 'go' => '/companies/settings.php?id=' . $cid . '#bt']);
+	}
+
 	if (isset($_GET['cs_save']) || isset($_GET['br_save']) || isset($_GET['br_add'])) {
 		if (!dev::can('company_edit')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);
 		$cid = (int)@$_POST['company_id'];
