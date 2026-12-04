@@ -65,6 +65,16 @@ if (!function_exists('dev_cs_cols')) {
 		return "'" . mysqli_real_escape_string(db::$connect, $v) . "'";
 	}
 
+	// Компанияның өз домені (company.domain): «https://www.Bes-Barmak.kz/» -> «bes-barmak.kz», домен емес болса ''
+	function dev_domain_clean($s) {
+		$s = strtolower(trim((string)$s));
+		$s = preg_replace('~^[a-z]+://~', '', $s);
+		$s = preg_replace('~[/?#].*$~', '', $s);
+		$s = preg_replace('~:\d+$~', '', $s);
+		$s = preg_replace('~^www\.~', '', $s);
+		return preg_match('~^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{1,63}$~', $s) && strlen($s) <= 100 ? $s : '';
+	}
+
 	// Input үшін мән
 	function dev_cs_inp($info, $v) {
 		if ($v === null) return '';
@@ -91,6 +101,7 @@ return [
 			'number' => ['l' => ['Number', 'Нөмірі']],
 			'biz_type' => ['t' => 'sel', 'l' => ['Business type', 'Бизнес түрі'], 'o' => $cs_bt, 'n' => ['Only the mark. To change the settings, use «Apply» in the Business type card.', 'Тек белгі. Баптауларды өзгерту үшін «Бизнес түрі» картасындағы «Қолдану» батырмасын басыңыз.']],
 			'ya_city' => ['l' => ['Yandex city', 'Яндекс қаласы'], 'n' => ['City name for Yandex maps and delivery', 'Яндекс карта мен жеткізуге арналған қала атауы']],
+			'domain' => ['l' => ['Own domain for the QR menu', 'QR мәзірдің жеке домені'], 'n' => ['For example bes-barmak.kz. This address opens only this company\'s menu. The domain must also be added on the hosting as an alias of the QR site.', 'Мысалы bes-barmak.kz. Бұл мекенжай тек осы компанияның мәзірін ашады. Доменді хостингте QR сайтының алиасы етіп қосу да керек.']],
 		]],
 		'types' => ['fa-list-ul', ['Order types', 'Тапсырыс түрлері'], [
 			'delivery' => ['t' => 'bool', 'l' => $cs_types[1]],
