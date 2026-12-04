@@ -161,7 +161,7 @@ class cfile {
 	// Браузер файлды Drive-қа өзі жүктеуі үшін: қысқа мерзімді токен (1 сағат, тек drive.file) және папка ID
 	public static function upload_ticket($kind, $cmp) {
 		self::$err = '';
-		if (!self::drive_on()) { self::$err = 'Google Drive қосылмаған. Баптау: /files/drive.php'; return null; }
+		if (!self::drive_on()) { self::$err = 'Google Drive қосылмаған'; return null; }
 		$f = self::folder(self::kind_path($kind, $cmp));
 		$a = self::access();
 		if (!$f || !$a) return null;

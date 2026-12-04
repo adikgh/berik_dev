@@ -109,6 +109,12 @@ $page_h = @$page_title ?: t::w('Developer panel', 'Әзірлеуші панел
 										<div class="menu_cih"><?=t::w('Keys', 'Кілттер')?></div>
 									</a>
 								<? endif ?>
+								<? if (dev::can('drive')): ?>
+									<a class="menu_ci" href="/drive/">
+										<div class="menu_cin"><i class="fab fa-google-drive"></i></div>
+										<div class="menu_cih">Google Drive</div>
+									</a>
+								<? endif ?>
 								<? if (dev::can('wa')): ?>
 									<a class="menu_ci" href="/wa/">
 										<div class="menu_cin"><i class="fab fa-whatsapp"></i></div>
