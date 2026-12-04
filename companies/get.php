@@ -204,7 +204,13 @@
 			if (!empty($m['req']) && ($v === "''" || $v === 'NULL')) out(['ok' => false, 'msg' => $bad($col, $m)]);
 			$set[$col] = $v;
 		}
-		// Тапсырыс түрлері: кем дегенде біреуі қосулы, стандарт түрі қосулылардың бірі
+		// Өз домені: тек хост атауы, бір домен бір компанияға, біздің хосттар емес
+		if (isset($set['domain']) && $set['domain'] !== 'NULL' && $set['domain'] !== "''") {
+			$dm = dev_domain_clean(@$_POST['domain']);
+			if ($dm === '' || preg_match('~(^|\.)(gprog\.kz|berik\.c)$~', $dm)) out(['ok' => false, 'msg' => $bad('domain', $fl['domain'])]);
+			if (dev::one("select id from company where domain = '" . dev::e($dm) . "' and id <> '$cid' limit 1")) out(['ok' => false, 'msg' => t::w('This domain is already used by another company', 'Бұл домен басқа компанияда тұр')]);
+			$set['domain'] = "'" . dev::e($dm) . "'";
+		} elseif (isset($set['domain'])) $set['domain'] = 'NULL';
 		if ($sec === 'types') {
 			$map = ['delivery' => 1, 'yourself' => 2, 'coffee' => 4, 'service' => 3];
 			$on = [];
