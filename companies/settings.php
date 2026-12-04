@@ -111,7 +111,7 @@
 			<? if (!$df): ?><p class="hint"><?=dev::h(bt::w('bt:No changes'))?></p><? else: ?>
 			<table class="tbl"><? foreach ($df as $d): ?><tr><td><?=dev::h($d[0])?></td><td><s><?=dev::h($d[1])?></s></td><td><b><?=dev::h($d[2])?></b></td></tr><? endforeach ?></table>
 			<? endif ?>
-			<p class="hint"><?=dev::h(bt::w('bt:Suggested plan'))?>: <b><?=dev::h($bt[2])?></b> · <?=dev::h(bt::w('bt:Suggested grammovka'))?>: <b><?=dev::h(bt::w('bt:' . $bt[3]))?></b> — <?=dev::h(bt::w('bt:hint_note'))?></p>
+			<p class="hint"><?=dev::h(bt::w('bt:Suggested plan'))?>: <b><?=dev::h($bt[2])?></b> · <?=dev::h(bt::w('bt:Suggested grammovka'))?>: <b><?=dev::h(bt::w('bt:' . $bt[3]))?></b><?=(bt::preset($bid)['cashback'] ? ' · ' . dev::h(bt::w('bt:Suggested cashback')) : '')?> — <?=dev::h(bt::w('bt:hint_note2'))?></p>
 		</div>
 		<? endforeach ?>
 		<? if ($edit): ?><button class="btn btn_g bt_apply" type="submit" disabled><i class="fal fa-check"></i><?=dev::h(bt::w('bt:Apply'))?></button><? endif ?>

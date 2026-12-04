@@ -3,12 +3,12 @@
 // bt::types()  — 11 түр (id өзгермейді). bt::preset($id) — баптау мәндері. bt::feats($id) — сайттардағы мүмкіндіктер.
 // bt::load($cid) — company.biz_type оқиды. bt_has('tables') — мүмкіндік қосулы ма. biz_type NULL болса — бәрі қосулы (бұрынғыдай).
 // bt::diff($cid, $id) — не өзгереді (ескі → жаңа). bt::apply($cid, $id) — тек баптау бағандары (базада бар болса).
-// Өнім, тапсырыс, қызметкер, клиент деректеріне тимейді. Сөздер site_word-қа 5 тілде өзі жазылады (bt::VER).
+// Кэшбэк, сыйлық, тариф, граммовка — тек кеңес, apply оларды қоспайды. Өнім, тапсырыс, қызметкер, клиент деректеріне тимейді. Сөздер site_word-қа 5 тілде өзі жазылады (bt::VER).
 
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v1';
+	const VER = 'bt:_v2';
 	public static $cid = 0;
 	public static $type = null;
 	private static $seeded = false;
@@ -59,7 +59,7 @@ class bt {
 			'type_def' => [1 => 1, 2 => 4, 3 => 4, 4 => 2, 5 => 2, 6 => 1, 7 => 2, 8 => 2, 9 => 2, 10 => 1, 11 => 1][$id],
 			'width' => [1 => 80, 2 => 58, 3 => 80, 4 => 58, 5 => 58, 6 => 80, 7 => 58, 8 => 58, 9 => 58, 10 => 80, 11 => 80][$id],
 			'multi_cart_max' => [2 => 3, 3 => 10, 4 => 2, 5 => 2, 6 => 2][$id] ?? 0,
-			'cashback' => in_array($id, [1, 3, 5, 6, 9]),
+			'cashback' => in_array($id, [1, 3, 5, 6, 9]), // кеңес қана: apply кэшбэкті қоспайды
 			'gift' => [2 => 10, 6 => 5, 7 => 6][$id] ?? 0, // кеңес қана: сыйлық тағамын адам өзі таңдайды
 			'big_number' => $f['order_number_call'] ? 1 : 0,
 		];
@@ -69,6 +69,31 @@ class bt {
 		$p['qr_on'] = $f['qr'] ? null : 0;     // null = өзгермейді (мәзірді адам өзі ашады)
 		$p['order_on'] = $f['qr_order'] ? 1 : 0;
 		return $p;
+	}
+
+	// Компания бетіндегі тапсырыс түрлері (adm /company/): tid (1 Жеткізу, 2 Өзімен, 4 Залда, 3 Сервис) =>
+	// use — бұл түрде қолданылады (false болса өшік, қосуға болмайды), fit — шаблонда бар («түрге сай»), w — атау сөзі (null = бұрынғы атауы)
+	public static function order_types($id) {
+		$id = (int)$id;
+		if (!isset(self::types()[$id])) return [];
+		$f = self::feats($id);
+		$sv = !in_array($id, [10, 11]); // Яндекс/Глово: кейтеринг пен оптта жоқ
+		return [
+			1 => ['use' => $f['delivery'], 'fit' => $f['delivery'], 'w' => [10 => 'bt:ot Delivery catering', 11 => 'bt:ot Delivery wholesale'][$id] ?? 'bt:Delivery'],
+			2 => ['use' => $f['pickup'], 'fit' => $f['pickup'], 'w' => [8 => 'bt:ot Takeaway number', 11 => 'bt:ot Takeaway wholesale'][$id] ?? 'bt:Takeaway'],
+			4 => ['use' => $f['tables'], 'fit' => $f['tables'], 'w' => [10 => 'bt:ot Hall banquet'][$id] ?? 'bt:Hall'],
+			3 => ['use' => $sv, 'fit' => false, 'w' => null],
+		];
+	}
+	// Компания бетіндегі бөлімдер: true — көрінеді. multi_cart бұрыннан қосулы болса бет оны бәрібір көрсетеді.
+	public static function page($id) {
+		$f = self::feats($id);
+		return [
+			'delivery' => $f['delivery'],   // «Жеткізу» табы, «Жеткізу аймақтары» сілтемесі
+			'multi_cart' => $f['multi_cart'],
+			'qr' => $f['qr'],               // «QR мәзір» сілтемесі
+			'prepay' => $f['prepay'],       // «Онлайн төлем» табында предоплата кеңесі
+		];
 	}
 
 	// ---- база ----
@@ -137,7 +162,6 @@ class bt {
 			if (self::col('company', $k)) $add(self::w($l), $on((int)@$c[$k]), $on($p[$k]));
 		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$c['type_def']), $tn($p['type_def']));
 		if (self::col('company', 'multi_cart')) $add(self::w('bt:Multi cart'), (int)@$c['multi_cart'] ? (int)@$c['multi_cart_max'] : $on(0), $p['multi_cart_max'] ?: $on(0));
-		if ($p['cashback'] && self::col('company', 'cashback_percent') && (float)@$c['cashback_percent'] <= 0) $add(self::w('bt:Cashback'), $on(0), '5%');
 		// чек ені: барлық точка
 		if (self::col('company_branch', 'print_width')) {
 			$q = self::q("select name, print_width from company_branch where company_id = '$cid'");
@@ -179,11 +203,7 @@ class bt {
 		foreach (['delivery', 'yourself', 'coffee', 'type_def'] as $k) if (self::col('company', $k)) $set[] = "`$k` = '".(int)$p[$k]."'";
 		if (self::col('company', 'multi_cart')) $set[] = "multi_cart = '".($p['multi_cart_max'] ? 1 : 0)."'";
 		if ($p['multi_cart_max'] && self::col('company', 'multi_cart_max')) $set[] = "multi_cart_max = '".(int)$p['multi_cart_max']."'";
-		// кэшбэк тек өшік болса қосылады (бар баптау өзгермейді, ешқашан өшірілмейді)
-		if ($p['cashback'] && self::col('company', 'cashback_percent') && (float)$c['cashback_percent'] <= 0) {
-			$set[] = "cashback_percent = '5'";
-			if (self::col('company', 'cashback_from') && empty($c['cashback_from'])) $set[] = "cashback_from = now()";
-		}
+		// кэшбэк, сыйлық мұнда ҚОСЫЛМАЙДЫ — тек кеңес (preset), адам өзі өз бетінде қосады
 		if ($set) self::q("update company set ".implode(', ', $set)." where id = '$cid'");
 
 		if (self::col('company_branch', 'print_width')) self::q("update company_branch set print_width = '".(int)$p['width']."' where company_id = '$cid'");
@@ -266,6 +286,18 @@ class bt {
 			'bt:Debt' => ['Қарызға', 'On credit', 'В долг', 'Qarzga', 'Карызга'],
 			'rc:Big number' => ['Нөмір өте ірі (нөмірмен шақыру үшін)', 'Extra large number (to call by number)', 'Очень крупный номер (вызов по номеру)', 'Juda katta raqam (raqam bilan chaqirish uchun)', 'Өтө чоң номер (номер менен чакыруу үчүн)'],
 			'bt:ob d' => ['Түрін таңдасаңыз, баптаулар соған сай өзі қойылады', 'Pick your type and settings are set to match', 'Выберите тип, и настройки подстроятся сами', 'Turni tanlang, sozlamalar o‘zi moslanadi', 'Түрүн тандаңыз, жөндөөлөр өзү коюлат'],
+			// bt:_v2 (2026-12-05): компания беті түрге сай
+			'bt:ot Delivery catering' => ['Жеткізу / іс-шараға шығу', 'Delivery / on-site event', 'Доставка / выезд на мероприятие', 'Yetkazish / tadbirga chiqish', 'Жеткирүү / иш-чарага чыгуу'],
+			'bt:ot Delivery wholesale' => ['Жеткізу (накладноймен)', 'Delivery (with waybill)', 'Доставка (с накладной)', 'Yetkazish (yuk xati bilan)', 'Жеткирүү (накладной менен)'],
+			'bt:ot Takeaway number' => ['Өзі алады (нөмірмен шақыру)', 'Pick-up (called by number)', 'Самовывоз (вызов по номеру)', 'O‘zi oladi (raqam bilan chaqirish)', 'Өзү алат (номер менен чакыруу)'],
+			'bt:ot Takeaway wholesale' => ['Қоймадан алып кету', 'Pick-up from warehouse', 'Самовывоз со склада', 'Ombordan olib ketish', 'Кампадан алып кетүү'],
+			'bt:ot Hall banquet' => ['Банкет залы (үстел)', 'Banquet hall (tables)', 'Банкетный зал (столы)', 'Banket zali (stol)', 'Банкет залы (үстөл)'],
+			'bt:Fits type' => ['түрге сай', 'fits type', 'по типу', 'turga mos', 'түргө ылайык'],
+			'bt:Not for type' => ['Бұл бизнес түрінде қолданылмайды', 'Not used in this business type', 'Не используется в этом типе бизнеса', 'Bu biznes turida ishlatilmaydi', 'Бул бизнес түрүндө колдонулбайт'],
+			'bt:prepay_hint' => ['Бұл бизнес түрінде предоплата ұсынылады: тапсырыс расталуы үшін клиент алдын ала бір бөлігін төлейді.', 'Prepayment is recommended for this business type: the client pays part upfront to confirm the order.', 'Для этого типа бизнеса рекомендуется предоплата: клиент заранее платит часть, чтобы подтвердить заказ.', 'Bu biznes turida oldindan to‘lov tavsiya etiladi: buyurtmani tasdiqlash uchun mijoz bir qismini oldindan to‘laydi.', 'Бул бизнес түрүндө алдын ала төлөм сунушталат: буйрутманы ырастоо үчүн кардар бир бөлүгүн алдын ала төлөйт.'],
+			'bt:prepay_hint catering' => ['Кейтерингте әдетте 50% предоплата алынады.', 'Catering usually takes a 50% prepayment.', 'В кейтеринге обычно берут предоплату 50%.', 'Keteringda odatda 50% oldindan to‘lov olinadi.', 'Кейтерингде адатта 50% алдын ала төлөм алынат.'],
+			'bt:Suggested cashback' => ['Кеңес: кэшбэк 5% — «Кэшбэк» бетінде өзіңіз қосасыз', 'Hint: 5% cashback — turn it on yourself on the Cashback page', 'Совет: кэшбэк 5% — включите сами на странице «Кэшбэк»', 'Maslahat: 5% keshbek — «Keshbek» sahifasida o‘zingiz yoqasiz', 'Кеңеш: 5% кэшбэк — «Кэшбэк» барагында өзүңүз күйгүзөсүз'],
+			'bt:hint_note2' => ['Тариф, граммовка, кэшбэк пен сыйлық — тек кеңес, өзі қосылмайды.', 'Plan, portion template, cashback and gift are only hints and are not switched on.', 'Тариф, граммовка, кэшбэк и подарок — только подсказка, сами не включаются.', 'Tarif, grammovka, keshbek va sovg‘a — faqat maslahat, o‘zi yoqilmaydi.', 'Тариф, граммовка, кэшбэк жана белек — кеңеш гана, өзү күйбөйт.'],
 
 			'bt:sushi' => ['Суши', 'Sushi', 'Суши', 'Sushi', 'Суши'],
 			'bt:sushi d' => ['Суши мен роллдар: негізі жеткізу, курьер мен раздача, предоплата, кэшбэк.', 'Sushi and rolls: mostly delivery, couriers and dispatch, prepayment, cashback.', 'Суши и роллы: в основном доставка, курьеры и раздача, предоплата, кэшбэк.', 'Sushi va rollar: asosan yetkazib berish, kuryer va tarqatish, oldindan to‘lov, keshbek.', 'Суши жана роллдор: негизинен жеткирүү, курьер жана раздача, алдын ала төлөм, кэшбэк.'],
