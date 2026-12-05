@@ -8,7 +8,7 @@
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v2';
+	const VER = 'bt:_v3';
 	public static $cid = 0;
 	public static $type = null;
 	private static $seeded = false;
@@ -62,6 +62,7 @@ class bt {
 			'cashback' => in_array($id, [1, 3, 5, 6, 9]), // кеңес қана: apply кэшбэкті қоспайды
 			'gift' => [2 => 10, 6 => 5, 7 => 6][$id] ?? 0, // кеңес қана: сыйлық тағамын адам өзі таңдайды
 			'big_number' => $f['order_number_call'] ? 1 : 0,
+			'table_mode' => in_array($id, [3, 10]) ? 1 : 0, // «Залда»: үстел нөмірімен (Ресторан, Кейтеринг); Кафе, Бургер, Пиццада ауыстыруға болады
 		];
 		$p['delivery'] = $f['delivery'] ? 1 : 0;
 		$p['yourself'] = $f['pickup'] ? 1 : 0;
@@ -92,6 +93,7 @@ class bt {
 			'delivery' => $f['delivery'],   // «Жеткізу» табы, «Жеткізу аймақтары» сілтемесі
 			'multi_cart' => $f['multi_cart'],
 			'qr' => $f['qr'],               // «QR мәзір» сілтемесі
+			'tables' => $f['tables'],       // «Залда» түрі, үстел нөмірі режимі, «Үстелдер» беті
 			'prepay' => $f['prepay'],       // «Онлайн төлем» табында предоплата кеңесі
 		];
 	}
@@ -161,6 +163,7 @@ class bt {
 		foreach (['delivery' => 'bt:Delivery', 'yourself' => 'bt:Takeaway', 'coffee' => 'bt:Hall'] as $k => $l)
 			if (self::col('company', $k)) $add(self::w($l), $on((int)@$c[$k]), $on($p[$k]));
 		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$c['type_def']), $tn($p['type_def']));
+		if (self::col('company', 'table_mode')) $add(self::w('bt:Table mode'), $on((int)@$c['table_mode']), $on($p['table_mode']));
 		if (self::col('company', 'multi_cart')) $add(self::w('bt:Multi cart'), (int)@$c['multi_cart'] ? (int)@$c['multi_cart_max'] : $on(0), $p['multi_cart_max'] ?: $on(0));
 		// чек ені: барлық точка
 		if (self::col('company_branch', 'print_width')) {
@@ -202,6 +205,7 @@ class bt {
 		if (self::col('company', 'biz_type')) $set[] = "biz_type = '$id'";
 		foreach (['delivery', 'yourself', 'coffee', 'type_def'] as $k) if (self::col('company', $k)) $set[] = "`$k` = '".(int)$p[$k]."'";
 		if (self::col('company', 'multi_cart')) $set[] = "multi_cart = '".($p['multi_cart_max'] ? 1 : 0)."'";
+		if (self::col('company', 'table_mode')) $set[] = "table_mode = '".(int)$p['table_mode']."'";
 		if ($p['multi_cart_max'] && self::col('company', 'multi_cart_max')) $set[] = "multi_cart_max = '".(int)$p['multi_cart_max']."'";
 		// кэшбэк, сыйлық мұнда ҚОСЫЛМАЙДЫ — тек кеңес (preset), адам өзі өз бетінде қосады
 		if ($set) self::q("update company set ".implode(', ', $set)." where id = '$cid'");
@@ -283,6 +287,7 @@ class bt {
 			'bt:Event date' => ['Іс-шара күні', 'Event date', 'Дата мероприятия', 'Tadbir sanasi', 'Иш-чара күнү'],
 			'bt:Order ready' => ['Дайын — шақыру', 'Ready — call', 'Готов — позвать', 'Tayyor — chaqirish', 'Даяр — чакыруу'],
 			'bt:Order number' => ['Тапсырыс нөмірі', 'Order number', 'Номер заказа', 'Buyurtma raqami', 'Буйрутма номери'],
+			'bt:Table mode' => ['Залда: үстел нөмірімен', 'Dine-in: with table number', 'В зале: с номером стола', 'Zalda: stol raqami bilan', 'Залда: үстөл номери менен'],
 			'bt:Debt' => ['Қарызға', 'On credit', 'В долг', 'Qarzga', 'Карызга'],
 			'rc:Big number' => ['Нөмір өте ірі (нөмірмен шақыру үшін)', 'Extra large number (to call by number)', 'Очень крупный номер (вызов по номеру)', 'Juda katta raqam (raqam bilan chaqirish uchun)', 'Өтө чоң номер (номер менен чакыруу үчүн)'],
 			'bt:ob d' => ['Түрін таңдасаңыз, баптаулар соған сай өзі қойылады', 'Pick your type and settings are set to match', 'Выберите тип, и настройки подстроятся сами', 'Turni tanlang, sozlamalar o‘zi moslanadi', 'Түрүн тандаңыз, жөндөөлөр өзү коюлат'],

@@ -107,6 +107,7 @@ return [
 			'delivery' => ['t' => 'bool', 'l' => $cs_types[1]],
 			'yourself' => ['t' => 'bool', 'l' => $cs_types[2]],
 			'coffee' => ['t' => 'bool', 'l' => $cs_types[4]],
+			'table_mode' => ['t' => 'bool', 'l' => ['Dine-in: with table number', 'Залда: үстел нөмірімен'], 'n' => ['On: the cashbox shows the table plan (like iiko). Off: dine-in without a table number.', 'Қосулы: кассада үстелдер схемасы шығады (iiko сияқты). Өшік: залда, бірақ үстел нөмірісіз.']],
 			'service' => ['t' => 'bool', 'l' => $cs_types[3]],
 			'type_def' => ['t' => 'sel', 'l' => ['Default type', 'Стандарт түрі'], 'o' => $cs_types, 'n' => ['Opens first in the cashbox. Must be one of the enabled types.', 'Кассада бірінші ашылады. Қосулы түрлердің бірі болуы керек.']],
 		]],
