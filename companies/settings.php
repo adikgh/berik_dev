@@ -105,16 +105,19 @@
 			<label class="bt_card<?=($bt_cur == $bid ? ' bt_sel' : '')?>"><input type="radio" name="biz_type" value="<?=$bid?>"<?=($bt_cur == $bid ? ' checked' : '')?><?=($edit ? '' : ' disabled')?>><span class="bt_ic"><?=$bt[1]?></span><span><b><?=dev::h(bt::name($bid))?></b><small><?=dev::h(bt::desc($bid))?></small></span></label>
 			<? endforeach ?>
 		</div>
-		<? foreach (bt::types() as $bid => $bt): $df = bt::diff($id, $bid); ?>
+		<? $bt_new = bt::is_new($id); foreach (bt::types() as $bid => $bt): $df = array_values(array_filter(bt::diff($id, $bid, $bt_new ? 'full' : 'add'), function ($d) { return $d[0] !== bt::w('bt:Business type'); })); ?>
 		<div class="bt_diff" data-bt="<?=$bid?>" hidden>
-			<b><?=dev::h(bt::w('bt:Changes'))?> · <?=dev::h(bt::name($bid))?></b>
+			<b><?=dev::h(bt::w($bt_new ? 'bt:Full' : 'bt:Fill'))?> · <?=dev::h(bt::name($bid))?></b>
 			<? if (!$df): ?><p class="hint"><?=dev::h(bt::w('bt:No changes'))?></p><? else: ?>
 			<table class="tbl"><? foreach ($df as $d): ?><tr><td><?=dev::h($d[0])?></td><td><s><?=dev::h($d[1])?></s></td><td><b><?=dev::h($d[2])?></b></td></tr><? endforeach ?></table>
 			<? endif ?>
 			<p class="hint"><?=dev::h(bt::w('bt:Suggested plan'))?>: <b><?=dev::h($bt[2])?></b> · <?=dev::h(bt::w('bt:Suggested grammovka'))?>: <b><?=dev::h(bt::w('bt:' . $bt[3]))?></b><?=(bt::preset($bid)['cashback'] ? ' · ' . dev::h(bt::w('bt:Suggested cashback')) : '')?> — <?=dev::h(bt::w('bt:hint_note2'))?></p>
 		</div>
 		<? endforeach ?>
-		<? if ($edit): ?><button class="btn btn_g bt_apply" type="submit" disabled><i class="fal fa-check"></i><?=dev::h(bt::w('bt:Apply'))?></button><? endif ?>
+		<input type="hidden" name="bt_mode" value="type">
+		<p class="hint"><?=dev::h(bt::w('bt:save_note') . ' ' . bt::w($bt_new ? 'bt:full_note' : 'bt:fill_note'))?></p>
+		<? if ($edit): ?><button class="btn bt_apply" type="submit" data-mode="type" disabled><i class="fal fa-check"></i><?=dev::h(bt::w('bt:Save type'))?></button>
+		<button class="btn btn_g bt_apply" type="submit" data-mode="<?=($bt_new ? 'full' : 'add')?>" disabled><i class="fal fa-magic"></i><?=dev::h(bt::w($bt_new ? 'bt:Full' : 'bt:Fill'))?></button><? endif ?>
 	</form>
 	<style>
 		.dv_c .bt_grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -137,8 +140,12 @@
 			var f = r.closest('.bt_box');
 			f.querySelectorAll('.bt_card').forEach(function (c) { c.classList.toggle('bt_sel', c.contains(r)); });
 			f.querySelectorAll('.bt_diff').forEach(function (d) { d.hidden = d.getAttribute('data-bt') !== r.value; });
-			var b = f.querySelector('.bt_apply'); if (b) b.disabled = false;
+			f.querySelectorAll('.bt_apply').forEach(function (b) { b.disabled = false; });
 		});
+		document.addEventListener('click', function (e) {
+			var b = e.target.closest && e.target.closest('.bt_box .bt_apply'); if (!b) return;
+			var i = b.form.querySelector('[name=bt_mode]'); if (i) i.value = b.getAttribute('data-mode');
+		}, true);
 	</script>
 	<? endif ?>
 

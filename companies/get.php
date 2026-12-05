@@ -140,8 +140,9 @@
 		if (!dev::row("select id from company where id = '$cid'")) out(['ok' => false, 'msg' => t::w('Company not found', 'Компания табылмады')]);
 		if (!bt::col('company', 'biz_type')) out(['ok' => false, 'msg' => t::w('Add the business type SQL to the database first', 'Алдымен базаға бизнес түрі SQL-ын қосыңыз')]);
 		if (!isset(bt::types()[$bid])) out(['ok' => false, 'msg' => bt::w('bt:Pick first')]);
-		bt::apply($cid, $bid);
-		out(['ok' => true, 'msg' => bt::w('bt:Applied'), 'go' => '/companies/settings.php?id=' . $cid . '#bt']);
+		$md = bt::mode($cid, (string)@$_POST['bt_mode']); // бар компанияда: тек түр не керегін қосу, ештеңе өшпейді
+		bt::apply($cid, $bid, $md);
+		out(['ok' => true, 'msg' => bt::w($md == 'type' ? 'bt:Saved type' : 'bt:Applied'), 'go' => '/companies/settings.php?id=' . $cid . '#bt']);
 	}
 
 	if (isset($_GET['cs_save']) || isset($_GET['br_save']) || isset($_GET['br_add'])) {

@@ -8,7 +8,7 @@
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v4';
+	const VER = 'bt:_v5';
 	public static $cid = 0;
 	public static $type = null;
 	private static $seeded = false;
@@ -149,95 +149,111 @@ class bt {
 	}
 
 	// ---- не өзгереді ----
-	// [[атауы, ескі, жаңа], ...] — тек өзгеретіндері
-	public static function diff($cid, $id) {
-		$cid = (int)$cid; $id = (int)$id;
-		if (!$cid || !isset(self::types()[$id])) return [];
-		$p = self::preset($id); $r = [];
+	// Режимдер: 'type' — тек company.biz_type (бар компания үшін «Түрді сақтау»);
+	// 'add' — түрге керегін ҚОСАДЫ ғана: өшіктерді қосады, бос мәнді толтырады, ештеңе өшірмейді, азайтпайды (бар компания);
+	// 'full' — толық шаблон, өшіруімен (тек жаңа компания: әлі төленген тапсырысы жоқ).
+	public static function is_new($cid) {
+		if (!self::tb('retail_orders')) return true;
+		return !self::row("select id from retail_orders where company_id = '".(int)$cid."' and paid = 1 limit 1");
+	}
+	public static function mode($cid, $mode) {
+		if (!in_array($mode, ['type', 'add', 'full'], true)) $mode = 'type';
+		if ($mode == 'full' && !self::is_new($cid)) $mode = 'add'; // бар компанияда толық шаблон жоқ
+		return $mode;
+	}
+
+	// [[атауы, ескі, жаңа, қолдану], ...] — тек өзгеретіндері ($mode бойынша)
+	private static function plan($cid, $id, $mode) {
+		$cid = (int)$cid; $id = (int)$id; $r = [];
+		if (!$cid || !isset(self::types()[$id])) return $r;
+		$mode = self::mode($cid, $mode);
+		$full = $mode == 'full'; $add_m = $mode != 'type';
+		$p = self::preset($id);
 		$c = self::row("select * from company where id = '$cid'") ?: [];
 		$on = function ($v) { return $v ? self::w('bt:On') : self::w('bt:Off'); };
 		$tn = function ($v) { return self::w([1 => 'bt:Delivery', 2 => 'bt:Takeaway', 3 => 'bt:Service', 4 => 'bt:Hall'][(int)$v] ?? 'bt:Delivery'); };
-		$add = function ($l, $o, $n) use (&$r) { if ((string)$o !== (string)$n) $r[] = [$l, $o, $n]; };
+		// $up — өсу (қосу / бос мәнді толтыру): 'add' режимінде тек осылар
+		$add = function ($l, $o, $n, $up, $run) use (&$r, $full, $add_m) {
+			if ((string)$o === (string)$n || !$add_m || (!$full && !$up)) return;
+			$r[] = [$l, $o, $n, $run];
+		};
+		$cq = function ($sql) use ($cid) { return function () use ($sql, $cid) { self::q("update company set $sql where id = '$cid'"); }; };
 
-		if (self::col('company', 'biz_type')) $add(self::w('bt:Business type'), (int)@$c['biz_type'] ? self::name((int)$c['biz_type']) : '—', self::name($id));
+		if (self::col('company', 'biz_type') && (int)@$c['biz_type'] !== $id)
+			$r[] = [self::w('bt:Business type'), (int)@$c['biz_type'] ? self::name((int)$c['biz_type']) : '—', self::name($id), $cq("biz_type = '$id'")];
 		foreach (['delivery' => 'bt:Delivery', 'yourself' => 'bt:Takeaway', 'coffee' => 'bt:Hall'] as $k => $l)
-			if (self::col('company', $k)) $add(self::w($l), $on((int)@$c[$k]), $on($p[$k]));
-		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$c['type_def']), $tn($p['type_def']));
-		if (self::col('company', 'table_mode')) $add(self::w('bt:Table mode'), $on((int)@$c['table_mode']), $on($p['table_mode']));
-		if (self::col('company', 'multi_cart')) $add(self::w('bt:Multi cart'), (int)@$c['multi_cart'] ? (int)@$c['multi_cart_max'] : $on(0), $p['multi_cart_max'] ?: $on(0));
-		// чек ені: барлық точка
+			if (self::col('company', $k)) { $o = (int)@$c[$k]; $add(self::w($l), $on($o), $on($p[$k]), !$o && $p[$k], $cq("`$k` = '".(int)$p[$k]."'")); }
+		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$c['type_def']), $tn($p['type_def']), false, $cq("type_def = '".(int)$p['type_def']."'"));
+		if (self::col('company', 'table_mode')) { $o = (int)@$c['table_mode']; $add(self::w('bt:Table mode'), $on($o), $on($p['table_mode']), !$o && $p['table_mode'], $cq("table_mode = '".(int)$p['table_mode']."'")); }
+		if (self::col('company', 'multi_cart')) {
+			$o = (int)@$c['multi_cart']; $pm = (int)$p['multi_cart_max'];
+			$sql = "multi_cart = '".($pm ? 1 : 0)."'".($pm && self::col('company', 'multi_cart_max') ? ", multi_cart_max = '$pm'" : '');
+			$add(self::w('bt:Multi cart'), $o ? (int)@$c['multi_cart_max'] : $on(0), $pm ?: $on(0), !$o && $pm, $cq($sql)); // қосулы тұрса — тимейді
+		}
+		// чек ені: әр точка (бар компанияда тек «Автомат» тұрғанын толтырады)
 		if (self::col('company_branch', 'print_width')) {
-			$q = self::q("select name, print_width from company_branch where company_id = '$cid'");
-			while ($q && $b = mysqli_fetch_assoc($q)) $add(self::w('bt:Receipt width').' · '.$b['name'], in_array((int)$b['print_width'], [58, 80]) ? (int)$b['print_width'].' мм' : self::w('bt:Auto'), $p['width'].' мм');
+			$q = self::q("select id, name, print_width from company_branch where company_id = '$cid'");
+			while ($q && $b = mysqli_fetch_assoc($q)) {
+				$set = in_array((int)$b['print_width'], [58, 80]); $bid = (int)$b['id']; $pw = (int)$p['width'];
+				$add(self::w('bt:Receipt width').' · '.$b['name'], $set ? (int)$b['print_width'].' мм' : self::w('bt:Auto'), $pw.' мм', !$set,
+					function () use ($bid, $pw) { self::q("update company_branch set print_width = '$pw' where id = '$bid'"); });
+			}
 		}
 		if (self::tb('company_receipt')) {
 			$rc = self::row("select cfg from company_receipt where company_id = '$cid'");
 			$j = $rc ? json_decode((string)$rc['cfg'], true) : [];
 			if (!is_array($j)) $j = [];
-			if (!empty($j['width']) && (int)$j['width'] != $p['width']) $add(self::w('bt:Receipt width'), (int)$j['width'].' мм', $p['width'].' мм');
-			$add(self::w('bt:Big number'), $on(!empty($j['big_number'])), $on($p['big_number']));
+			$rset = function ($k, $v) use ($cid) {
+				return function () use ($k, $v, $cid) {
+					$x = self::row("select cfg from company_receipt where company_id = '$cid'");
+					$j = $x ? json_decode((string)$x['cfg'], true) : []; if (!is_array($j)) $j = [];
+					$j[$k] = (int)$v;
+					$js = mysqli_real_escape_string(db::$connect, json_encode($j, JSON_UNESCAPED_UNICODE));
+					if ($x) self::q("update company_receipt set cfg = '$js', upd_dt = now() where company_id = '$cid'");
+					else self::q("insert into company_receipt (company_id, cfg, upd_dt) values ('$cid', '$js', now())");
+				};
+			};
+			if (!empty($j['width']) && (int)$j['width'] != $p['width']) $add(self::w('bt:Receipt width'), (int)$j['width'].' мм', $p['width'].' мм', false, $rset('width', $p['width']));
+			$o = !empty($j['big_number']);
+			$add(self::w('bt:Big number'), $on($o), $on($p['big_number']), !$o && $p['big_number'], $rset('big_number', $p['big_number']));
 		}
-		// QR мәзір
+		// QR мәзір (мәзірдің өзін қоспаймыз; өшіру тек толық шаблонда)
 		if (self::tb('company_menu')) {
 			$m = self::row("select * from company_menu where company_id = '$cid'");
 			$cur = $m ?: ['is_on' => 0, 'order_on' => 1, 'delivery_on' => 1, 'pickup_on' => 1, 'table_on' => 1];
-			if ($p['qr_on'] === 0) $add(self::w('bt:QR menu'), $on((int)$cur['is_on']), $on(0));
-			$add(self::w('bt:QR ordering'), (int)$cur['order_on'] ? self::w('bt:Ordering') : self::w('bt:View only'), $p['order_on'] ? self::w('bt:Ordering') : self::w('bt:View only'));
-			foreach (['delivery_on' => 'delivery', 'pickup_on' => 'yourself', 'table_on' => 'coffee'] as $k => $pk)
-				$add(self::w('bt:QR').' · '.self::w(['delivery_on' => 'bt:Delivery', 'pickup_on' => 'bt:Takeaway', 'table_on' => 'bt:Tables'][$k]), $on((int)$cur[$k]), $on($p[$pk]));
+			$mset = function ($k, $v) use ($cid) {
+				return function () use ($k, $v, $cid) {
+					if (!self::col('company_menu', $k)) return;
+					if (self::row("select company_id from company_menu where company_id = '$cid'")) self::q("update company_menu set `$k` = '".(int)$v."' where company_id = '$cid'");
+					else self::q("insert into company_menu (company_id, is_on, `$k`) values ('$cid', 0, '".(int)$v."')");
+				};
+			};
+			if ($p['qr_on'] === 0 && $m) $add(self::w('bt:QR menu'), $on((int)$cur['is_on']), $on(0), false, $mset('is_on', 0));
+			$add(self::w('bt:QR ordering'), (int)$cur['order_on'] ? self::w('bt:Ordering') : self::w('bt:View only'), $p['order_on'] ? self::w('bt:Ordering') : self::w('bt:View only'), !(int)$cur['order_on'] && $p['order_on'], $mset('order_on', $p['order_on']));
+			foreach (['delivery_on' => 'delivery', 'pickup_on' => 'yourself', 'table_on' => 'coffee'] as $k => $pk) {
+				$o = (int)$cur[$k];
+				$add(self::w('bt:QR').' · '.self::w(['delivery_on' => 'bt:Delivery', 'pickup_on' => 'bt:Takeaway', 'table_on' => 'bt:Tables'][$k]), $on($o), $on($p[$pk]), !$o && $p[$pk], $mset($k, $p[$pk]));
+			}
 		}
-		// Kaspi предоплата (тек қосулы болса және сомасы бар болса)
+		// Kaspi предоплата (сомасы бар болса, тек қосылады)
 		if (self::feats($id)['prepay'] && self::tb('company_xpay')) {
 			$x = self::row("select allow_prepay, prepay_sum from company_xpay where company_id = '$cid'");
-			if ($x && (int)$x['prepay_sum'] > 0) $add(self::w('bt:Online prepay'), $on((int)$x['allow_prepay']), $on(1));
+			if ($x && (int)$x['prepay_sum'] > 0) $add(self::w('bt:Online prepay'), $on((int)$x['allow_prepay']), $on(1), !(int)$x['allow_prepay'],
+				function () use ($cid) { self::q("update company_xpay set allow_prepay = 1, upd_dt = now() where company_id = '$cid' and prepay_sum > 0"); });
 		}
 		return $r;
 	}
 
+	public static function diff($cid, $id, $mode = 'add') {
+		return array_map(function ($x) { return [$x[0], $x[1], $x[2]]; }, self::plan($cid, $id, $mode));
+	}
+
 	// ---- қолдану ----
-	public static function apply($cid, $id) {
+	// кэшбэк, сыйлық, тариф, граммовка мұнда ҚОСЫЛМАЙДЫ — тек кеңес
+	public static function apply($cid, $id, $mode = 'type') {
 		$cid = (int)$cid; $id = (int)$id;
-		if (!$cid || !isset(self::types()[$id])) return false;
-		$p = self::preset($id);
-		$c = self::row("select * from company where id = '$cid'");
-		if (!$c) return false;
-		$set = [];
-		if (self::col('company', 'biz_type')) $set[] = "biz_type = '$id'";
-		foreach (['delivery', 'yourself', 'coffee', 'type_def'] as $k) if (self::col('company', $k)) $set[] = "`$k` = '".(int)$p[$k]."'";
-		if (self::col('company', 'multi_cart')) $set[] = "multi_cart = '".($p['multi_cart_max'] ? 1 : 0)."'";
-		if (self::col('company', 'table_mode')) $set[] = "table_mode = '".(int)$p['table_mode']."'";
-		if ($p['multi_cart_max'] && self::col('company', 'multi_cart_max')) $set[] = "multi_cart_max = '".(int)$p['multi_cart_max']."'";
-		// кэшбэк, сыйлық мұнда ҚОСЫЛМАЙДЫ — тек кеңес (preset), адам өзі өз бетінде қосады
-		if ($set) self::q("update company set ".implode(', ', $set)." where id = '$cid'");
-
-		if (self::col('company_branch', 'print_width')) self::q("update company_branch set print_width = '".(int)$p['width']."' where company_id = '$cid'");
-
-		if (self::tb('company_receipt')) {
-			$rc = self::row("select cfg from company_receipt where company_id = '$cid'");
-			$j = $rc ? json_decode((string)$rc['cfg'], true) : [];
-			if (!is_array($j)) $j = [];
-			if (!empty($j['width'])) $j['width'] = (int)$p['width'];
-			$j['big_number'] = (int)$p['big_number'];
-			$js = mysqli_real_escape_string(db::$connect, json_encode($j, JSON_UNESCAPED_UNICODE));
-			if ($rc) self::q("update company_receipt set cfg = '$js', upd_dt = now() where company_id = '$cid'");
-			elseif ($p['big_number']) self::q("insert into company_receipt (company_id, cfg, upd_dt) values ('$cid', '$js', now())");
-		}
-
-		if (self::tb('company_menu')) {
-			$m = self::row("select company_id from company_menu where company_id = '$cid'");
-			$ms = ['order_on' => $p['order_on'], 'delivery_on' => $p['delivery'], 'pickup_on' => $p['yourself'], 'table_on' => $p['coffee']];
-			if ($p['qr_on'] === 0) $ms['is_on'] = 0;
-			$u = []; foreach ($ms as $k => $v) if (self::col('company_menu', $k)) $u[] = "`$k` = '".(int)$v."'";
-			if ($m) { if ($u) self::q("update company_menu set ".implode(', ', $u).(self::col('company_menu', 'upd_dt') ? ", upd_dt = now()" : '')." where company_id = '$cid'"); }
-			else {
-				$ms['is_on'] = 0; $ks = ['company_id']; $vs = ["'$cid'"];
-				foreach ($ms as $k => $v) if (self::col('company_menu', $k)) { $ks[] = "`$k`"; $vs[] = "'".(int)$v."'"; }
-				self::q("insert into company_menu (".implode(', ', $ks).") values (".implode(', ', $vs).")");
-			}
-		}
-
-		if (self::feats($id)['prepay'] && self::tb('company_xpay')) self::q("update company_xpay set allow_prepay = 1, upd_dt = now() where company_id = '$cid' and prepay_sum > 0");
-
+		if (!$cid || !isset(self::types()[$id]) || !self::row("select id from company where id = '$cid'")) return false;
+		foreach (self::plan($cid, $id, $mode) as $x) call_user_func($x[3]);
 		if (self::$cid == $cid) self::$type = $id;
 		return true;
 	}
@@ -302,6 +318,14 @@ class bt {
 			'bt:prepay_hint' => ['Бұл бизнес түрінде предоплата ұсынылады: тапсырыс расталуы үшін клиент алдын ала бір бөлігін төлейді.', 'Prepayment is recommended for this business type: the client pays part upfront to confirm the order.', 'Для этого типа бизнеса рекомендуется предоплата: клиент заранее платит часть, чтобы подтвердить заказ.', 'Bu biznes turida oldindan to‘lov tavsiya etiladi: buyurtmani tasdiqlash uchun mijoz bir qismini oldindan to‘laydi.', 'Бул бизнес түрүндө алдын ала төлөм сунушталат: буйрутманы ырастоо үчүн кардар бир бөлүгүн алдын ала төлөйт.'],
 			'bt:prepay_hint catering' => ['Кейтерингте әдетте 50% предоплата алынады.', 'Catering usually takes a 50% prepayment.', 'В кейтеринге обычно берут предоплату 50%.', 'Keteringda odatda 50% oldindan to‘lov olinadi.', 'Кейтерингде адатта 50% алдын ала төлөм алынат.'],
 			'bt:Suggested cashback' => ['Кеңес: кэшбэк 5% — «Кэшбэк» бетінде өзіңіз қосасыз', 'Hint: 5% cashback — turn it on yourself on the Cashback page', 'Совет: кэшбэк 5% — включите сами на странице «Кэшбэк»', 'Maslahat: 5% keshbek — «Keshbek» sahifasida o‘zingiz yoqasiz', 'Кеңеш: 5% кэшбэк — «Кэшбэк» барагында өзүңүз күйгүзөсүз'],
+			'bt:Save type' => ['Түрді сақтау', 'Save type', 'Сохранить тип', 'Turni saqlash', 'Түрүн сактоо'],
+			'bt:Fill' => ['Баптауларды түрге сай толықтыру', 'Add what the type needs', 'Дополнить настройки под тип', 'Sozlamalarni turga moslab to‘ldirish', 'Жөндөөлөрдү түргө ылайык толуктоо'],
+			'bt:Full' => ['Толық шаблонды қолдану', 'Apply the full template', 'Применить шаблон полностью', 'To‘liq shablonni qo‘llash', 'Толук үлгүнү колдонуу'],
+			'bt:save_note' => ['«Түрді сақтау» тек бизнес түрін белгілейді, баптаулар өзгермейді.', '«Save type» only marks the business type; settings do not change.', '«Сохранить тип» только отмечает тип бизнеса, настройки не меняются.', '«Turni saqlash» faqat biznes turini belgilaydi, sozlamalar o‘zgarmaydi.', '«Түрүн сактоо» бизнес түрүн гана белгилейт, жөндөөлөр өзгөрбөйт.'],
+			'bt:fill_note' => ['«Толықтыру» тек өшік тұрған керек баптауларды қосады. Қосулы тұрғанына (бірнеше касса қатары, QR, жеткізу т.б.) тимейді, ештеңе өшпейді.', '«Add» only switches on needed settings that are off. Settings already on (several carts, QR, delivery etc.) stay; nothing is switched off.', '«Дополнить» только включает нужные выключенные настройки. Включённые (несколько корзин, QR, доставка и т.д.) не трогает, ничего не выключает.', '«To‘ldirish» faqat o‘chiq turgan kerakli sozlamalarni yoqadi. Yoqilganlariga (bir nechta savat, QR, yetkazish va h.k.) tegmaydi, hech narsa o‘chmaydi.', '«Толуктоо» өчүк турган керектүү жөндөөлөрдү гана күйгүзөт. Күйүк тургандарына (бир нече себет, QR, жеткирүү ж.б.) тийбейт, эч нерсе өчпөйт.'],
+			'bt:full_note' => ['Жаңа компания (әлі тапсырыс жоқ): шаблон толық қойылады, түрге керек емесі өшіріледі.', 'New company (no orders yet): the full template is set, what the type does not need is switched off.', 'Новая компания (ещё нет заказов): шаблон ставится полностью, ненужное для типа выключается.', 'Yangi kompaniya (hali buyurtma yo‘q): shablon to‘liq qo‘yiladi, turga keraksizi o‘chiriladi.', 'Жаңы компания (азырынча буйрутма жок): үлгү толук коюлат, түргө кереги жогу өчүрүлөт.'],
+			'bt:Saved type' => ['Бизнес түрі сақталды', 'Business type saved', 'Тип бизнеса сохранён', 'Biznes turi saqlandi', 'Бизнес түрү сакталды'],
+			'bt:Not for type on' => ['Бұл бизнес түрінде әдетте қолданылмайды, бірақ сізде қосулы — өзіңіз шешесіз', 'Not usual for this business type, but it is on for you — your choice', 'Обычно не используется в этом типе бизнеса, но у вас включено — решайте сами', 'Bu biznes turida odatda ishlatilmaydi, lekin sizda yoqilgan — o‘zingiz hal qilasiz', 'Бул бизнес түрүндө адатта колдонулбайт, бирок сизде күйүк — өзүңүз чечесиз'],
 			'bt:hint_note2' => ['Тариф, граммовка, кэшбэк пен сыйлық — тек кеңес, өзі қосылмайды.', 'Plan, portion template, cashback and gift are only hints and are not switched on.', 'Тариф, граммовка, кэшбэк и подарок — только подсказка, сами не включаются.', 'Tarif, grammovka, keshbek va sovg‘a — faqat maslahat, o‘zi yoqilmaydi.', 'Тариф, граммовка, кэшбэк жана белек — кеңеш гана, өзү күйбөйт.'],
 
 			'bt:sushi' => ['Суши', 'Sushi', 'Суши', 'Sushi', 'Суши'],
