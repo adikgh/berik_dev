@@ -8,7 +8,7 @@
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v3';
+	const VER = 'bt:_v4';
 	public static $cid = 0;
 	public static $type = null;
 	private static $seeded = false;
