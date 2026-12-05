@@ -447,3 +447,16 @@ body .mp_topc .mp_dd_i_act i{ color: var(--bp-green); }
 .gprog_ab{ left: auto; right: 0; -webkit-transform: none; transform: none; }
 .gprog_bl:hover .gprog_ab{ -webkit-transform: translateY(-2vh); transform: translateY(-2vh); }
 .gprog_ab:before{ left: auto; right: 60px; }
+
+/* Хабарлама мобильде: жоғарғы ортадан түседі, × дөңгелек батырма астыңғы шеттің ортасында (2026-12-05) */
+@media (max-width: 768px){
+	.tst_box, body:has(.cash_bl1) .tst_box{ top: calc(10px + env(safe-area-inset-top, 0px)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: calc(100vw - 20px); max-width: 420px; gap: 26px; }
+	.tst{ justify-content: center; gap: 10px; padding: 14px 16px 22px; border-left: 0; overflow: visible; transform: translateY(-30px) scale(.96); }
+	.tst.tst_in{ transform: none; }
+	.tst.tst_out{ transform: translateY(-30px); }
+	.tst_i{ width: 28px; height: 28px; font-size: 14px; }
+	.tst_t{ flex: 0 1 auto; text-align: center; }
+	.tst_x{ position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; background: #fff; border: 1px solid #e6e8e4; box-shadow: 0 4px 10px rgba(16,24,40,.12); color: #545a56; font-size: 15px; }
+	.tst_x:hover, .tst_x:active{ background: #f1f3f0; color: #1c1f1d; }
+	.tst_bar{ top: 0; bottom: auto; border-radius: 12px 12px 0 0; }
+}
