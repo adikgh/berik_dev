@@ -35,6 +35,7 @@ class dev {
 		'sub_edit' => [1, 3],          // жазылым, төлем енгізу
 		'company_add' => [1, 3],       // жаңа компания тіркеу
 		'company_arh' => [1, 3],       // компанияны архивке салу / шығару
+		'company_merge' => [1, 3],     // компанияны басқасына точка етіп біріктіру: companies/merge.php
 		'company_edit' => [1, 2, 3],   // компания баптаулары (админде бұғатталғандары да): companies/settings.php
 		'pay_cancel' => [1],
 		'payments' => [1, 3],

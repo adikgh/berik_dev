@@ -136,6 +136,10 @@ return [
 			'gift_name' => ['l' => ['Gift', 'Сыйлық']],
 			'gift_from' => ['l' => ['Count gifts from', 'Сыйлық санағы басталған уақыт']],
 		]],
+		'branches' => ['fa-store', ['Branches', 'Точкалар'], [
+			'branch_menu' => ['t' => 'bool', 'l' => ['Separate menu per branch', 'Точка бойынша бөлек мәзір'], 'n' => ['Each branch has its own dishes and prices. The cashbox shows the menu of the operator branch.', 'Әр точканың өз тағамы мен бағасы. Кассада оператордың точкасының мәзірі шығады.']],
+			'cost_split' => ['t' => 'sel', 'l' => ['Shared costs split (P&L)', 'Ортақ шығынды бөлу (ОПиУ)'], 'o' => ['orders' => ['By order count', 'Тапсырыс санына қарай'], 'sales' => ['By sales sum', 'Сатылым сомасына қарай'], 'fixed' => ['Fixed % per branch', 'Точкаға бекітілген %']], 'n' => ['Rent, utilities and salaries are split across branches. Food cost is not split: each branch counts what it sold.', 'Аренда, коммуналка, жалақы точкаларға бөлінеді. Себес бөлінбейді: әр точка өзі сатқанын есептейді.']],
+		]],
 		'dates' => ['fa-calendar-alt', ['Dates', 'Мерзімдер'], [
 			'start_dt' => ['l' => ['Start date', 'Басталған күні']],
 			'end_dt' => ['l' => ['End date', 'Аяқталған күні'], 'n' => ['Old field. The subscription term is on the Subscription tab.', 'Ескі өріс. Жазылым мерзімі «Жазылым» бетінде.']],
@@ -151,9 +155,10 @@ return [
 		'pay_default' => ['t' => 'sel', 'l' => ['Default payment', 'Стандарт төлем'], 'o' => $cs_pays],
 		'print_width' => ['t' => 'sel', 'l' => ['Receipt width', 'Чек ені'], 'o' => ['80' => ['80 mm', '80 мм'], '58' => ['58 mm', '58 мм']]],
 		'print_title' => ['l' => ['Receipt title', 'Чек тақырыбы']],
+		'cost_share' => ['l' => ['Share of shared costs, %', 'Ортақ шығын үлесі, %'], 'min' => 0, 'max' => 100, 'n' => ['Only when the split is «Fixed %»', 'Тек «Точкаға бекітілген %» таңдалса']],
 		'offline' => ['t' => 'bool', 'l' => ['Offline cashbox (Windows program)', 'Офлайн касса (Windows программа)']],
 	],
 	// өзгертілмейтін бағандар
-	'skip' => ['company' => ['id', 'tg_code', 'tg_code_dt', 'tg_title', 'report_tg_title'], 'branch' => ['id', 'company_id']],
+	'skip' => ['company' => ['id', 'tg_code', 'tg_code_dt', 'tg_title', 'report_tg_title', 'merged_into'], 'branch' => ['id', 'company_id', 'src_company_id']],
 	'ro' => ['company' => ['ins_dt'], 'branch' => ['ins_dt']],
 ];

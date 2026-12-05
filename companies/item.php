@@ -33,6 +33,8 @@
 		</div>
 		<span class="st st_<?=$st[0]?>" style="font-size:14px;padding:8px 14px"><?=$st[1]?><?=$st[2] !== null ? ' · ' . dev::days_txt($st[2]) : ''?></span>
 		<? if (!empty($sub['arh'])): ?><span class="st st_none" style="font-size:14px;padding:8px 14px"><i class="fal fa-archive"></i>&nbsp;<?=t::w('In archive', 'Архивте')?><?=$sub['arh_dt'] ? ' · ' . dev::d($sub['arh_dt']) : ''?></span><? endif ?>
+		<? if (dev::can('company_merge') && empty($c['merged_into'])): ?><a class="btn btn_l btn_s" href="merge.php?id=<?=$id?>"><i class="fal fa-code-merge"></i><?=t::w('Merge', 'Біріктіру')?></a><? endif ?>
+		<? if (!empty($c['merged_into'])): ?><a class="st st_none" style="font-size:14px;padding:8px 14px" href="item.php?id=<?=(int)$c['merged_into']?>"><i class="fal fa-code-merge"></i>&nbsp;<?=t::w('Merged into', 'Біріктірілді')?> → id <?=(int)$c['merged_into']?></a><? endif ?>
 		<? if (dev::can('company_arh')): ?>
 			<? if (empty($sub['arh'])): ?><button class="btn btn_l btn_s" data-danger data-act="get.php?arh" data-id="<?=$id?>" data-ask="<?=dev::h(t::w('Move this company to the archive? It disappears from lists and stats. Data is not deleted.', 'Компанияны архивке саламыз ба? Тізім мен есептен жасырылады, деректері өшпейді.'))?>"><i class="fal fa-archive"></i><?=t::w('Move to archive', 'Архивке салу')?></button>
 			<? else: ?><button class="btn btn_g btn_s" data-act="get.php?unarh" data-id="<?=$id?>"><i class="fal fa-box-open"></i><?=t::w('Return from archive', 'Архивтен шығару')?></button><? endif ?>

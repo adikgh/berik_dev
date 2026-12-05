@@ -33,6 +33,16 @@
 		out(['ok' => true, 'msg' => t::w('Free trial given', 'Тегін сынақ берілді')]);
 	}
 
+	// Компанияны біріктіру: id (B) → to (A) компаниясының точкасы болады (config/merge.php)
+	if (isset($_GET['merge'])) {
+		if (!dev::can('company_merge')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);
+		require_once dirname(__DIR__) . '/config/merge.php';
+		$a = (int)@$_POST['to'];
+		$r = cmerge::run((int)@$_POST['id'], $a, $user_id);
+		if (!is_int($r)) out(['ok' => false, 'msg' => $r]);
+		out(['ok' => true, 'msg' => t::w('Merged', 'Біріктірілді'), 'go' => '/companies/item.php?id=' . $a]);
+	}
+
 	// Архивке салу / архивтен шығару
 	if (isset($_GET['arh']) || isset($_GET['unarh'])) {
 		if (!dev::can('company_arh')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);
