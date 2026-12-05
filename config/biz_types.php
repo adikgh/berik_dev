@@ -8,7 +8,7 @@
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v5';
+	const VER = 'bt:_v6';
 	public static $cid = 0;
 	public static $type = null;
 	private static $seeded = false;
@@ -73,17 +73,18 @@ class bt {
 	}
 
 	// Компания бетіндегі тапсырыс түрлері (adm /company/): tid (1 Жеткізу, 2 Өзімен, 4 Залда, 3 Сервис) =>
-	// use — бұл түрде қолданылады (false болса өшік, қосуға болмайды), fit — шаблонда бар («түрге сай»), w — атау сөзі (null = бұрынғы атауы)
+	// use — әрқашан true (тапсырыс түрін бизнес түрі ЕШҚАШАН бұғаттамайды, адам өзі қосады), rare — бұл түрде сирек («қосымша» деген сұр жазу),
+	// fit — шаблонда бар («түрге сай»), w — атау сөзі (null = бұрынғы атауы)
 	public static function order_types($id) {
 		$id = (int)$id;
 		if (!isset(self::types()[$id])) return [];
 		$f = self::feats($id);
 		$sv = !in_array($id, [10, 11]); // Яндекс/Глово: кейтеринг пен оптта жоқ
 		return [
-			1 => ['use' => $f['delivery'], 'fit' => $f['delivery'], 'w' => [10 => 'bt:ot Delivery catering', 11 => 'bt:ot Delivery wholesale'][$id] ?? 'bt:Delivery'],
-			2 => ['use' => $f['pickup'], 'fit' => $f['pickup'], 'w' => [8 => 'bt:ot Takeaway number', 11 => 'bt:ot Takeaway wholesale'][$id] ?? 'bt:Takeaway'],
-			4 => ['use' => $f['tables'], 'fit' => $f['tables'], 'w' => [10 => 'bt:ot Hall banquet'][$id] ?? 'bt:Hall'],
-			3 => ['use' => $sv, 'fit' => false, 'w' => null],
+			1 => ['use' => true, 'rare' => !$f['delivery'], 'fit' => $f['delivery'], 'w' => [10 => 'bt:ot Delivery catering', 11 => 'bt:ot Delivery wholesale'][$id] ?? 'bt:Delivery'],
+			2 => ['use' => true, 'rare' => !$f['pickup'], 'fit' => $f['pickup'], 'w' => [8 => 'bt:ot Takeaway number', 11 => 'bt:ot Takeaway wholesale'][$id] ?? 'bt:Takeaway'],
+			4 => ['use' => true, 'rare' => !$f['tables'], 'fit' => $f['tables'], 'w' => [10 => 'bt:ot Hall banquet'][$id] ?? 'bt:Hall'],
+			3 => ['use' => true, 'rare' => !$sv, 'fit' => false, 'w' => null],
 		];
 	}
 	// Компания бетіндегі бөлімдер: true — көрінеді. multi_cart бұрыннан қосулы болса бет оны бәрібір көрсетеді.
@@ -93,7 +94,7 @@ class bt {
 			'delivery' => $f['delivery'],   // «Жеткізу» табы, «Жеткізу аймақтары» сілтемесі
 			'multi_cart' => $f['multi_cart'],
 			'qr' => $f['qr'],               // «QR мәзір» сілтемесі
-			'tables' => $f['tables'],       // «Залда» түрі, үстел нөмірі режимі, «Үстелдер» беті
+			'tables' => true,               // «Залда» түрі, үстел нөмірі режимі, «Үстелдер» беті: кез келген түрде қосуға болады (Сушиде де зал болады)
 			'prepay' => $f['prepay'],       // «Онлайн төлем» табында предоплата кеңесі
 		];
 	}
@@ -123,8 +124,15 @@ class bt {
 		self::$type = isset(self::types()[$t]) ? $t : null;
 		return self::$type;
 	}
+	// Нақты баптау басым: жеткізу / өзімен / зал компанияда қосулы болса, түрге қарамай бар (Сушиде зал, Экспресте жеткізу т.б.)
+	private static $on = [];
 	public static function has($f) {
 		if (!self::$type) return true;
+		$col = ['delivery' => 'delivery', 'pickup' => 'yourself', 'tables' => 'coffee'][$f] ?? '';
+		if ($col && self::$cid && self::col('company', $col)) {
+			if (!isset(self::$on[self::$cid])) self::$on[self::$cid] = self::row("select * from company where id = '".self::$cid."'") ?: [];
+			if ((int)@self::$on[self::$cid][$col]) return true;
+		}
 		$fl = self::feats(self::$type);
 		return !isset($fl[$f]) || $fl[$f];
 	}
@@ -325,6 +333,7 @@ class bt {
 			'bt:fill_note' => ['«Толықтыру» тек өшік тұрған керек баптауларды қосады. Қосулы тұрғанына (бірнеше касса қатары, QR, жеткізу т.б.) тимейді, ештеңе өшпейді.', '«Add» only switches on needed settings that are off. Settings already on (several carts, QR, delivery etc.) stay; nothing is switched off.', '«Дополнить» только включает нужные выключенные настройки. Включённые (несколько корзин, QR, доставка и т.д.) не трогает, ничего не выключает.', '«To‘ldirish» faqat o‘chiq turgan kerakli sozlamalarni yoqadi. Yoqilganlariga (bir nechta savat, QR, yetkazish va h.k.) tegmaydi, hech narsa o‘chmaydi.', '«Толуктоо» өчүк турган керектүү жөндөөлөрдү гана күйгүзөт. Күйүк тургандарына (бир нече себет, QR, жеткирүү ж.б.) тийбейт, эч нерсе өчпөйт.'],
 			'bt:full_note' => ['Жаңа компания (әлі тапсырыс жоқ): шаблон толық қойылады, түрге керек емесі өшіріледі.', 'New company (no orders yet): the full template is set, what the type does not need is switched off.', 'Новая компания (ещё нет заказов): шаблон ставится полностью, ненужное для типа выключается.', 'Yangi kompaniya (hali buyurtma yo‘q): shablon to‘liq qo‘yiladi, turga keraksizi o‘chiriladi.', 'Жаңы компания (азырынча буйрутма жок): үлгү толук коюлат, түргө кереги жогу өчүрүлөт.'],
 			'bt:Saved type' => ['Бизнес түрі сақталды', 'Business type saved', 'Тип бизнеса сохранён', 'Biznes turi saqlandi', 'Бизнес түрү сакталды'],
+			'bt:Rare' => ['Қосымша: бұл түрде сирек қолданылады, керек болса қосыңыз', 'Optional: rare for this type, turn it on if you need it', 'Дополнительно: в этом типе редко, включите при необходимости', 'Qo‘shimcha: bu turda kam ishlatiladi, kerak bo‘lsa yoqing', 'Кошумча: бул түрдө сейрек колдонулат, керек болсо күйгүзүңүз'],
 			'bt:Not for type on' => ['Бұл бизнес түрінде әдетте қолданылмайды, бірақ сізде қосулы — өзіңіз шешесіз', 'Not usual for this business type, but it is on for you — your choice', 'Обычно не используется в этом типе бизнеса, но у вас включено — решайте сами', 'Bu biznes turida odatda ishlatilmaydi, lekin sizda yoqilgan — o‘zingiz hal qilasiz', 'Бул бизнес түрүндө адатта колдонулбайт, бирок сизде күйүк — өзүңүз чечесиз'],
 			'bt:hint_note2' => ['Тариф, граммовка, кэшбэк пен сыйлық — тек кеңес, өзі қосылмайды.', 'Plan, portion template, cashback and gift are only hints and are not switched on.', 'Тариф, граммовка, кэшбэк и подарок — только подсказка, сами не включаются.', 'Tarif, grammovka, keshbek va sovg‘a — faqat maslahat, o‘zi yoqilmaydi.', 'Тариф, граммовка, кэшбэк жана белек — кеңеш гана, өзү күйбөйт.'],
 
