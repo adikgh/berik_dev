@@ -137,6 +137,7 @@ return [
 			'gift_from' => ['l' => ['Count gifts from', 'Сыйлық санағы басталған уақыт']],
 		]],
 		'branches' => ['fa-store', ['Branches', 'Точкалар'], [
+			'order_num_mode' => ['t' => 'sel', 'l' => ['Order numbering', 'Тапсырыс нөмірі'], 'o' => [0 => ['Separate per branch', 'Точка бойынша бөлек'], 1 => ['Shared numbering', 'Ортақ нөмір']], 'n' => ['Separate: each branch starts from 1, the branch code (Y-) goes before the number. Shared: one sequence for all branches, no code. Restarts at 06:00.', 'Бөлек: әр точка 1-ден, точка коды (Y-) нөмір алдында. Ортақ: барлық точкаға бір рет, кодсыз. 06:00-де 1-ден басталады.']],
 			'branch_menu' => ['t' => 'bool', 'l' => ['Separate menu per branch', 'Точка бойынша бөлек мәзір'], 'n' => ['Each branch has its own dishes and prices. The cashbox shows the menu of the operator branch.', 'Әр точканың өз тағамы мен бағасы. Кассада оператордың точкасының мәзірі шығады.']],
 			'cost_split' => ['t' => 'sel', 'l' => ['Shared costs split (P&L)', 'Ортақ шығынды бөлу (ОПиУ)'], 'o' => ['orders' => ['By order count', 'Тапсырыс санына қарай'], 'sales' => ['By sales sum', 'Сатылым сомасына қарай'], 'fixed' => ['Fixed % per branch', 'Точкаға бекітілген %']], 'n' => ['Rent, utilities and salaries are split across branches. Food cost is not split: each branch counts what it sold.', 'Аренда, коммуналка, жалақы точкаларға бөлінеді. Себес бөлінбейді: әр точка өзі сатқанын есептейді.']],
 		]],
@@ -149,7 +150,7 @@ return [
 	'branch' => [
 		'name' => ['l' => ['Branch name', 'Точка атауы'], 'req' => 1],
 		'number' => ['l' => ['Number', 'Нөмірі']],
-		'code' => ['l' => ['Branch code', 'Точка коды']],
+		'code' => ['l' => ['Branch code', 'Точка коды'], 'n' => ['Order number prefix, e.g. Y- (separate numbering)', 'Тапсырыс нөмірінің белгісі, мыс. Y- (бөлек нөмірлеуде)']],
 		'address' => ['l' => ['Address', 'Мекенжайы']],
 		'pay_types' => ['t' => 'pays', 'l' => ['Payment types', 'Төлем түрлері'], 'o' => $cs_pays, 'n' => ['All ticked = all types', 'Бәрі белгіленсе = барлығы']],
 		'pay_default' => ['t' => 'sel', 'l' => ['Default payment', 'Стандарт төлем'], 'o' => $cs_pays],
