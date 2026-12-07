@@ -159,8 +159,16 @@ return [
 		'print_title' => ['l' => ['Receipt title', 'Чек тақырыбы']],
 		'cost_share' => ['l' => ['Share of shared costs, %', 'Ортақ шығын үлесі, %'], 'min' => 0, 'max' => 100, 'n' => ['Only when the split is «Fixed %»', 'Тек «Точкаға бекітілген %» таңдалса']],
 		'offline' => ['t' => 'bool', 'l' => ['Offline cashbox (Windows program)', 'Офлайн касса (Windows программа)']],
+		// 2026-12-07: точканың өз баптаулары (2+ точкада ғана істейді). Бос (—) = компаниядағыдай
+		'chat_id' => ['l' => ['Telegram group of this branch', 'Осы точканың Telegram тобы'], 'n' => ['Empty — the company group. Example -1001234567890', 'Бос — компанияның тобы. Мыс. -1001234567890']],
+		'chat_send' => ['t' => 'sel', 'l' => ['Send orders to this group', 'Тапсырысты осы топқа жіберу'], 'o' => ['1' => ['On', 'Қосулы'], '0' => ['Off', 'Өшік']], 'n' => ['— = as in the company', '— = компаниядағыдай']],
+		'print' => ['t' => 'sel', 'l' => ['Auto print', 'Авто чек'], 'o' => ['1' => ['On', 'Қосулы'], '0' => ['Off', 'Өшік']], 'n' => ['— = as in the company', '— = компаниядағыдай']],
+		'multi_cart' => ['t' => 'sel', 'l' => ['Several orders at once', 'Бірнеше тапсырыс қатар'], 'o' => ['1' => ['On', 'Қосулы'], '0' => ['Off', 'Өшік']], 'n' => ['— = as in the company', '— = компаниядағыдай']],
+		'kv' => ['t' => 'sel', 'l' => ['Entrance/floor/flat fields', 'Подъезд/қабат/пәтер өрістері'], 'o' => ['1' => ['On', 'Қосулы'], '0' => ['Off', 'Өшік']], 'n' => ['— = as in the company', '— = компаниядағыдай']],
+		'red' => ['l' => ['Kaspi Red extra, %', 'Kaspi Red үстемесі, %'], 'n' => ['Empty = as in the company', 'Бос = компаниядағыдай']],
+		'delivery_price' => ['l' => ['Delivery price', 'Жеткізу бағасы'], 'n' => ['Empty = as in the company', 'Бос = компаниядағыдай']],
 	],
 	// өзгертілмейтін бағандар
-	'skip' => ['company' => ['id', 'tg_code', 'tg_code_dt', 'tg_title', 'report_tg_title', 'merged_into'], 'branch' => ['id', 'company_id', 'src_company_id']],
+	'skip' => ['company' => ['id', 'tg_code', 'tg_code_dt', 'tg_title', 'report_tg_title', 'merged_into'], 'branch' => ['id', 'company_id', 'src_company_id', 'tg_title', 'receipt_cfg', 'menu_min_sum', 'menu_order_on']],
 	'ro' => ['company' => ['ins_dt'], 'branch' => ['ins_dt']],
 ];

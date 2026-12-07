@@ -8,7 +8,7 @@
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v8';
+	const VER = 'bt:_v9';
 	public static $cid = 0;
 	public static $bid = 0;      // 2026-12-07: точка (company_branch.id), белгілі болса — сол точканың түрі
 	public static $type = null;
@@ -103,6 +103,7 @@ class bt {
 
 	// ---- база ----
 	private static function q($sql) { try { return db::query($sql); } catch (Throwable $e) { return false; } }
+	private static function esc($v) { return mysqli_real_escape_string(db::$connect, (string)$v); }
 	private static function row($sql) { $q = self::q($sql); return $q && $q !== true ? mysqli_fetch_assoc($q) : null; }
 	public static function tb($t) {
 		$k = '#'.$t;
@@ -271,16 +272,26 @@ class bt {
 		if (self::col('company_branch', 'print_width')) {
 			$q = self::q("select id, name, print_width from company_branch where company_id = '$cid'".($bid ? " and id = '$bid'" : ''));
 			while ($q && $b = mysqli_fetch_assoc($q)) {
-				$set = in_array((int)$b['print_width'], [58, 80]); $bid = (int)$b['id']; $pw = (int)$p['width'];
+				$set = in_array((int)$b['print_width'], [58, 80]); $pb = (int)$b['id']; $pw = (int)$p['width'];
 				$add(self::w('bt:Receipt width').' · '.$b['name'], $set ? (int)$b['print_width'].' мм' : self::w('bt:Auto'), $pw.' мм', !$set,
-					function () use ($bid, $pw) { self::q("update company_branch set print_width = '$pw' where id = '$bid'"); });
+					function () use ($pb, $pw) { self::q("update company_branch set print_width = '$pw' where id = '$pb'"); });
 			}
 		}
 		if (self::tb('company_receipt')) {
 			$rc = self::row("select cfg from company_receipt where company_id = '$cid'");
 			$j = $rc ? json_decode((string)$rc['cfg'], true) : [];
 			if (!is_array($j)) $j = [];
-			$rset = function ($k, $v) use ($cid) {
+			// 2026-12-07: 2+ точкада точканың чегі (company_branch.receipt_cfg — компаниядан өзгеше кілттер ғана)
+			$rb = $bid && self::multi($cid) && self::col('company_branch', 'receipt_cfg') ? $bid : 0;
+			$own = function () use ($rb) { $x = self::row("select receipt_cfg from company_branch where id = '$rb'"); $o = $x ? json_decode((string)$x['receipt_cfg'], true) : []; return is_array($o) ? $o : []; };
+			if ($rb) $j = array_merge($j, $own());
+			$rset = function ($k, $v) use ($cid, $rb, $own) {
+				if ($rb) return function () use ($k, $v, $cid, $rb, $own) {
+					$x = self::row("select cfg from company_receipt where company_id = '$cid'");
+					$cj = $x ? json_decode((string)$x['cfg'], true) : []; if (!is_array($cj)) $cj = [];
+					$o = $own(); if ((int)@$cj[$k] === (int)$v) unset($o[$k]); else $o[$k] = (int)$v;
+					self::q("update company_branch set receipt_cfg = ".($o ? "'".self::esc(json_encode($o, JSON_UNESCAPED_UNICODE))."'" : 'NULL')." where id = '$rb'");
+				};
 				return function () use ($k, $v, $cid) {
 					$x = self::row("select cfg from company_receipt where company_id = '$cid'");
 					$j = $x ? json_decode((string)$x['cfg'], true) : []; if (!is_array($j)) $j = [];
@@ -343,11 +354,31 @@ class bt {
 	const OT = ['delivery', 'yourself', 'coffee', 'service', 'table_mode', 'type_def'];
 	public static function ot_ok() { foreach (self::OT as $k) if (!self::col('company_branch', $k)) return false; return true; }
 	// $c (company жолы) үстіне точканың мәндері
+	// 2026-12-07: точканың касса/жеткізу/Telegram баптаулары (NULL = компанияныкі). Бір точкалы компанияда қолданылмайды.
+	const BS = ['print', 'red', 'multi_cart', 'multi_cart_max', 'kv', 'delivery_price', 'chat_id', 'chat_send', 'tg_title', 'menu_min_sum', 'menu_order_on'];
+	public static function bs_ok($k = 'print') { return self::col('company_branch', $k); }
 	public static function ot($cid, $bid, $c) {
-		if (!(int)$bid || !self::ot_ok() || !self::multi($cid)) return $c;
-		$b = self::row("select ".implode(', ', self::OT)." from company_branch where id = '".(int)$bid."' and company_id = '".(int)$cid."'");
-		if ($b) foreach (self::OT as $k) if ($b[$k] !== null) $c[$k] = $b[$k];
+		if (!(int)$bid || !self::multi($cid)) return $c;
+		$b = self::row("select * from company_branch where id = '".(int)$bid."' and company_id = '".(int)$cid."'");
+		if ($b) foreach (array_merge(self::OT, self::BS) as $k) if (isset($b[$k])) $c[$k] = $b[$k];
+		if ($b) foreach (['menu_min_sum' => 'min_sum', 'menu_order_on' => 'order_on'] as $k => $mk) if (!isset($c[$k])) { // QR мәзір: точкада жоқ болса компанияныкі
+			static $mc = []; if (!isset($mc[(int)$cid])) $mc[(int)$cid] = self::tb('company_menu') ? (self::row("select min_sum, order_on from company_menu where company_id = '".(int)$cid."'") ?: []) : [];
+			$c[$k] = $mc[(int)$cid][$mk] ?? ($k == 'menu_order_on' ? 1 : 0);
+		}
 		return $c;
+	}
+	// Точкаға жазу: компанияның мәнімен бірдей болса NULL (компания өзгерсе, точка да соған ереді)
+	public static function bs_save($cid, $bid, array $v) {
+		$cid = (int)$cid; $bid = (int)$bid; if (!$cid || !$bid) return;
+		$c = self::row("select * from company where id = '$cid'") ?: []; $set = [];
+		$m = self::tb('company_menu') ? self::row("select min_sum, order_on from company_menu where company_id = '$cid'") : null; // QR мәзір: company_menu
+		$c['menu_min_sum'] = $m ? $m['min_sum'] : 0; $c['menu_order_on'] = $m ? $m['order_on'] : 1;
+		foreach ($v as $k => $x) {
+			if (!in_array($k, self::BS, true) || !self::col('company_branch', $k)) continue;
+			$same = array_key_exists($k, $c) && (string)$c[$k] === (string)$x;
+			$set[] = "`$k` = ".($same || $x === null ? 'NULL' : "'".self::esc((string)$x)."'");
+		}
+		if ($set) self::q("update company_branch set ".implode(', ', $set)." where id = '$bid' and company_id = '$cid'");
 	}
 	// бір точканы өзгертпес бұрын: NULL тұрған точкалар компанияның қазіргі мәнін алады (одан кейін компания бағаны бірігу болады)
 	public static function ot_freeze($cid) {
@@ -391,6 +422,7 @@ class bt {
 			'bt:Reset done' => ['Точка компания түріне қайтарылды', 'The location now uses the company type', 'Точка снова использует тип компании', 'Nuqta kompaniya turiga qaytarildi', 'Точка компаниянын түрүнө кайтарылды'],
 			'bt:Pay and receipt' => ['Төлем және чек', 'Payment and receipt', 'Оплата и чек', 'To‘lov va chek', 'Төлөм жана чек'],
 			'bt:Place name' => ['Мекеме атауы (чекте)', 'Place name (on receipt)', 'Название заведения (в чеке)', 'Muassasa nomi (chekda)', 'Мекеменин аталышы (чекте)'],
+			'bt:Like main' => ['Негізгі точкадай', 'Same as main location', 'Как основная точка', 'Asosiy nuqtadek', 'Негизги точкадай'],
 			'bt:Change' => ['Өзгерту', 'Change', 'Изменить', 'O‘zgartirish', 'Өзгөртүү'],
 			'bt:point_note' => ['Әр точканың өз түрі болады: касса, QR мәзір мен чек сол точкаға сай. Толықтыру тек қосады, ештеңе өшірмейді.', 'Each location has its own type: cashbox, QR menu and receipt follow it. Fill in only adds, it turns nothing off.', 'У каждой точки свой тип: касса, QR-меню и чек подстраиваются под него. «Дополнить» только добавляет и ничего не выключает.', 'Har bir nuqtaning o‘z turi bor: kassa, QR menyu va chek shunga moslanadi. To‘ldirish faqat qo‘shadi, hech narsani o‘chirmaydi.', 'Ар бир точканын өз түрү болот: касса, QR меню жана чек ошого ылайык. Толуктоо гана кошот, эч нерсени өчүрбөйт.'],
 			'bt:Business type' => ['Бизнес түрі', 'Business type', 'Тип бизнеса', 'Biznes turi', 'Бизнес түрү'],
