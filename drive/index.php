@@ -61,6 +61,9 @@
 <div class="gd_page">
 	<? if ($msg): ?><p class="hint"><i class="fal fa-check"></i> <?=dev::h($msg)?></p><? endif ?>
 	<? if ($err): ?><p class="hint gd_err"><i class="fal fa-exclamation-triangle"></i> <?=dev::h($err)?></p><? endif ?>
+	<? if ($gd_dead = cfile::dead()): // Google токенді қабылдамады (2026-12-08) ?>
+		<p class="hint gd_err"><i class="fal fa-exclamation-triangle"></i> <?=dev::h(sprintf(t::w('Google stopped accepting the connection (%s). Files are not saved to Drive. Connect again below. If the Google app is in Testing mode, the connection lasts 7 days: publish it in Google Cloud Console ▸ OAuth consent screen ▸ Publish app.', 'Google қосылымды қабылдамай қойды (%s). Файлдар Drive-қа сақталмайды. Төменде қайта қосыңыз. Google қосымшасы Testing режимінде болса, қосылым 7 күн ғана тұрады: Google Cloud Console ▸ OAuth consent screen ▸ Publish app басыңыз.'), $gd_dead['dead']))?></p>
+	<? endif ?>
 
 	<div class="card">
 		<div class="card_h"><h2><i class="fab fa-google-drive"></i> Google Drive</h2>

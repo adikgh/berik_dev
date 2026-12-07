@@ -41,7 +41,10 @@ class cfile {
 		return is_array($t) ? $t : [];
 	}
 	public static function tok_save($t) { return sys_set_put('gdrive_token', json_encode($t, JSON_UNESCAPED_UNICODE), (int)($GLOBALS['user_id'] ?? 0)); }
-	public static function drive_on() { $t = self::tok(); return self::drive_conf() && !empty($t['refresh_token']); }
+	// 2026-12-08: Google refresh_token-ді қабылдамаса (Testing режимінде 7 күнде өшеді, не адам рұқсатты алып тастаса) — 'dead' белгісі.
+	// Сонда Drive өшік саналады (жүктеу бірден «қосылмаған» дейді, әр сұрауда Google-ға бармайды), dev ▸ Google Drive бетінде қызыл ескерту.
+	public static function drive_on() { $t = self::tok(); return self::drive_conf() && !empty($t['refresh_token']) && empty($t['dead']); }
+	public static function dead() { $t = self::tok(); return !empty($t['refresh_token']) && !empty($t['dead']) ? $t : null; }
 
 	public static function auth_url($state) {
 		return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
@@ -91,7 +94,11 @@ class cfile {
 			'refresh_token' => $t['refresh_token'], 'client_id' => GDRIVE_CLIENT_ID, 'client_secret' => GDRIVE_CLIENT_SECRET, 'grant_type' => 'refresh_token',
 		]), ['Content-Type: application/x-www-form-urlencoded']);
 		$j = json_decode((string)$r, true);
-		if ($c != 200 || empty($j['access_token'])) { self::$err = 'Google Drive токені жаңармады: '.($j['error_description'] ?? $j['error'] ?? $c); return null; }
+		if ($c != 200 || empty($j['access_token'])) {
+			self::$err = 'Google Drive токені жаңармады: '.($j['error_description'] ?? $j['error'] ?? $c);
+			if (($j['error'] ?? '') === 'invalid_grant') { $t['dead'] = date('Y-m-d H:i:s'); $t['dead_err'] = self::$err; unset($t['access_token']); self::tok_save($t); }
+			return null;
+		}
 		$t['access_token'] = $j['access_token']; $t['expires'] = time() + (int)$j['expires_in'] - 60;
 		self::tok_save($t);
 		return $t['access_token'];
