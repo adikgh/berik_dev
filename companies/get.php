@@ -43,6 +43,16 @@
 		out(['ok' => true, 'msg' => t::w('Merged', 'Біріктірілді'), 'go' => '/companies/item.php?id=' . $a]);
 	}
 
+	// Біріктірілген компанияны қайта бөлу (config/merge.php cmerge::split)
+	if (isset($_GET['split'])) {
+		if (!dev::can('company_merge')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);
+		require_once dirname(__DIR__) . '/config/merge.php';
+		$sid = (int)@$_POST['id'];
+		$r = cmerge::split($sid, $user_id);
+		if (!is_array($r)) out(['ok' => false, 'msg' => $r]);
+		out(['ok' => true, 'msg' => t::w('Split', 'Бөлінді'), 'go' => '/companies/item.php?id=' . $sid]);
+	}
+
 	// Архивке салу / архивтен шығару
 	if (isset($_GET['arh']) || isset($_GET['unarh'])) {
 		if (!dev::can('company_arh')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);

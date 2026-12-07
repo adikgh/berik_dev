@@ -12,6 +12,8 @@
 	if ($ready) foreach (dev::rows("select id from company where merged_into is not null") as $m) unset($list[$m['id']]);
 	$ca = $to && isset($list[$to]) ? dev::row("select * from company where id = '$to'") : null;
 	$p = $ca && $ready && empty($c['merged_into']) ? cmerge::preview($id, $to) : null;
+	$sp = $ready && !empty($c['merged_into']) ? cmerge::split_preview($id) : null; // қайта бөлу
+	$sa = $sp ? dev::row("select id, name from company where id = '" . (int)$sp['a'] . "'") : null;
 	$page_title = t::w('Merge', 'Біріктіру') . ': ' . $c['name'];
 	$page_back = ['/companies/item.php?id=' . $id, $c['name']];
 	$page_sub = t::w('The company becomes a branch of another company', 'Компания басқа компанияның точкасы (филиалы) болады');
@@ -30,7 +32,7 @@
 			<div class="card">
 				<div class="card_h"><h2><?=t::w('Which company to join', 'Қай компанияға қосылады')?></h2></div>
 				<? if (!$ready): ?><div class="empty"><?=t::w('Add the merge SQL to the database first', 'Алдымен базаға біріктіру SQL-ын қосыңыз')?> (_sql/live_company_merge_20261205.sql)</div>
-				<? elseif (!empty($c['merged_into'])): ?><div class="empty"><?=t::w('This company is already merged', 'Бұл компания бұрын біріктірілген')?> → id <?=(int)$c['merged_into']?></div>
+				<? elseif (!empty($c['merged_into'])): ?><div class="empty"><?=t::w('This company is already merged', 'Бұл компания бұрын біріктірілген')?> → <?=dev::h(@$sa['name'])?> (id <?=(int)$c['merged_into']?>)</div>
 				<? else: ?>
 				<form method="get">
 					<input type="hidden" name="id" value="<?=$id?>">
@@ -43,6 +45,27 @@
 				<? endif ?>
 			</div>
 
+			<? if ($sp): ?>
+			<div class="card">
+				<div class="card_h"><h2><?=t::w('Split again: what returns', 'Қайта бөлу: не қайтады')?></h2></div>
+				<dl class="dl"><dt><?=t::w('Branches', 'Точкалар')?></dt><dd><?=dev::h(implode(', ', array_column($sp['branches'], 'name')) ?: '—')?></dd></dl>
+				<div class="tbl_w"><table class="tbl"><tbody>
+				<? foreach ($sp['counts'] as $t => $n): ?>
+					<tr><td><?=isset($names[$t]) ? t::w($names[$t][0], $names[$t][1]) : dev::h($t)?></td><td class="num"><b><?=number_format($n, 0, '.', ' ')?></b></td></tr>
+				<? endforeach ?>
+				</tbody></table></div>
+				<p class="note"><?=t::w('Everything of its branches returns, including orders, waybills and moves made after the merge. Joined raw materials, suppliers and clients are copied back where its rows use them (and the other way round). The company total of the kassa snapshot (branch 0) stays with the main company.', 'Точкаларындағының бәрі қайтады, біріктіруден кейінгі тапсырыс, накладной, қозғалыс та. Біріктірілген шикізат, жеткізуші, клиент оның жолдары қолданса көшірмесі жасалады (керісінше де). Касса суретінің компания жиыны (branch 0) негізгі компанияда қалады.')?></p>
+				<? if (!$sp['branches']): ?><div class="empty"><?=t::w('No branches of this company were found', 'Бұл компанияның точкасы табылмады')?></div>
+				<? elseif (!$sp['a_left']): ?><div class="empty"><?=t::w('The main company would have no branch left', 'Негізгі компанияда точка қалмайды')?></div>
+				<? else: ?>
+				<form data-post="get.php?split" data-danger data-ask="<?=dev::h(sprintf(t::w('Split «%s» from «%s»?', '«%s» компаниясын «%s» компаниясынан қайта бөлеміз бе?'), $c['name'], @$sa['name']))?>">
+					<input type="hidden" name="id" value="<?=$id?>">
+					<button class="btn btn_r" type="submit"><i class="fal fa-code-branch"></i><?=t::w('Split again', 'Қайта бөлу')?></button>
+					<p class="note"><?=t::w('Runs in one transaction: on any error nothing changes. Make a database backup first.', 'Бір транзакцияда жүреді: қате болса ештеңе өзгермейді. Алдымен базаның көшірмесін алыңыз.')?></p>
+				</form>
+				<? endif ?>
+			</div>
+			<? endif ?>
 			<? if ($p): ?>
 			<div class="card">
 				<div class="card_h"><h2><?=t::w('What moves', 'Не көшеді')?></h2></div>

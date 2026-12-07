@@ -180,10 +180,10 @@ class cmerge {
 			$map['company_client'] = $m;
 
 			// --- 8) Жұмысшылар: A-да белсенді жолы болса — B-дағы жолы архивке, әйтпесе B-ның точкасымен көшеді
-			$cnt['staff_archived'] = 0;
+			$cnt['staff_archived'] = 0; $map['staff_archived'] = []; // қайта бөлгенде осылар архивтен шығады
 			foreach (self::rows("select id, user_id from company_staff where company_id = '$b' and archive = 0 and user_id is not null") as $s)
 				if (self::one("select id from company_staff where company_id = '$a' and user_id = '" . (int)$s['user_id'] . "' and archive = 0 limit 1")) {
-					self::q("update company_staff set archive = 1 where id = '" . (int)$s['id'] . "'"); $cnt['staff_archived']++;
+					self::q("update company_staff set archive = 1 where id = '" . (int)$s['id'] . "'"); $cnt['staff_archived']++; $map['staff_archived'][] = (int)$s['id'];
 				}
 
 			// --- 9) Курьердің күндік есебі: сол күні сол курьер A-да да бар болса — сандары қосылады
@@ -254,6 +254,183 @@ class cmerge {
 			return t::w('Error, nothing changed', 'Қате, ештеңе өзгермеді') . ': ' . $e->getMessage();
 		}
 	}
+	// ---------------------------------------------------------------------------------------------
+	// Қайта бөлу (2026-12-08): B қайтадан жеке компания. B-ның точкалары және сол точкалардағы барлық жол
+	// (біріктіруден кейінгі жаңа тапсырыс, накладной, қозғалыс та), branch_id жоқ кестелерде src_company_id = B жолдар B-ға қайтады.
+	// Біріктіруде жойылған қайталанулар (шикізат, түр, жеткізуші, клиент) қайта тумайды: B-ның жолдары A-ныкіне сілтесе,
+	// сол жазбаның көшірмесі B-да жасалады (керісінше де: A-ның жолы B-дан қайтқан жазбаға сілтесе — A-да көшірме).
+	// Ортақ болып қалатындар: касса суретінің компания жиыны (branch 0), бір күнге қосылған курьер есебі.
+
+	public static function split_preview($b) {
+		$b = (int)$b;
+		$cb = dev::row("select * from company where id = '$b'");
+		if (!$cb || !$cb['merged_into']) return null;
+		$a = (int)$cb['merged_into'];
+		$bl = self::split_branches($a, $b);
+		$p = ['a' => $a, 'branches' => $bl ? self::rows("select id, name from company_branch where id in (" . implode(',', $bl) . ") order by number, id") : [], 'counts' => [],
+			'a_left' => (int)self::one("select count(*) from company_branch where company_id = '$a'" . ($bl ? " and id not in (" . implode(',', $bl) . ")" : ''))];
+		if ($bl) foreach (self::$move as $t) if (self::has($t) && $t != 'company_branch') {
+			$n = (int)self::one("select count(*) from `$t` where company_id = '$a' and " . self::split_cond($t, $a, $b, implode(',', $bl)));
+			if ($n) $p['counts'][$t] = $n;
+		}
+		return $p;
+	}
+
+	private static function split_branches($a, $b) {
+		$mg = dev::row("select branch_ids from company_merge where src_company_id = '$b' and dst_company_id = '$a' order by id desc limit 1");
+		$ids = array_filter(array_map('intval', explode(',', (string)@$mg['branch_ids'])));
+		$q = "select id from company_branch where company_id = '$a' and (src_company_id = '$b'" . ($ids ? " or id in (" . implode(',', $ids) . ")" : '') . ")";
+		return array_map('intval', array_column(self::rows($q), 'id'));
+	}
+
+	// Жол B-ға қайта ма: точкасы B-ныкі, не бастапқыда B-дан келген (точкасыз жол)
+	private static function split_cond($t, $a, $b, $bl) {
+		if ($t == 'company_branch') return "id in ($bl)";
+		if ($t == 'company_kassa_day') return "branch_id in ($bl)"; // branch 0 — компания жиыны, A-да қалады
+		$c = self::col($t, 'branch_id') ? "(branch_id in ($bl) or (src_company_id = '$b' and (branch_id is null or branch_id = 0)))" : "src_company_id = '$b'";
+		// тапсырысқа байланған жолдар тапсырысымен бірге
+		if (in_array($t, ['company_client_cashback', 'company_client_gift', 'retail_orders_draft', 'retail_orders_xpay']))
+			$c = "($c or order_id in (select id from retail_orders where branch_id in ($bl)))";
+		return $c;
+	}
+
+	// Жолдың көшірмесі басқа компанияда (id-сіз, src_company_id бос)
+	private static function clone_row($t, $id, $to) {
+		$cols = []; foreach (self::rows("show columns from `$t`") as $c) if ($c['Field'] != 'id') $cols[] = $c['Field'];
+		$sel = array_map(function ($c) use ($to) { return $c == 'company_id' ? "'$to'" : ($c == 'src_company_id' ? 'NULL' : "`$c`"); }, $cols);
+		self::q("insert into `$t` (`" . implode('`, `', $cols) . "`) select " . implode(', ', $sel) . " from `$t` where id = '" . (int)$id . "'");
+		return (int)mysqli_insert_id(db::$connect);
+	}
+
+	// $from компаниясының жолдары $to компаниясының дайындама/шикізат/түр/жеткізуші/клиентіне сілтесе — $from-да көшірме жасалып, сілтеме соған ауысады
+	private static function fix_refs($from, $to, &$made) {
+		$ids = function ($sql) { return array_map('intval', array_column(self::rows($sql), 'id')); };
+		// 1) Дайындамалар (тағам құрамы, жиынтық, ішкі дайындама) — жаңа көшірменің құрамы да тексерілу үшін қайталанады
+		for ($guard = 0; $guard < 20; $guard++) {
+			$need = $ids("select distinct c.id from product_comp c where c.company_id = '$to' and c.id in (
+				select i.comp_id from product_item i join product p on p.id = i.product_id where p.company_id = '$from'
+				union select s.comp_id from product_set_item s join product p on p.id = s.set_id where p.company_id = '$from'
+				union select x.sub_comp_id from product_comp_part x join product_comp y on y.id = x.comp_id where y.company_id = '$from')");
+			if (!$need) break;
+			foreach ($need as $o) {
+				$n = self::clone_row('product_comp', $o, $from); $made['product_comp'][$o] = $n;
+				foreach ($ids("select id from product_comp_part where comp_id = '$o'") as $pp) { $np = self::clone_row('product_comp_part', $pp, $from); self::q("update product_comp_part set comp_id = '$n' where id = '$np'"); }
+				self::q("update product_item i join product p on p.id = i.product_id set i.comp_id = '$n' where i.comp_id = '$o' and p.company_id = '$from'");
+				self::q("update product_set_item s join product p on p.id = s.set_id set s.comp_id = '$n' where s.comp_id = '$o' and p.company_id = '$from'");
+				self::q("update product_comp_part x join product_comp y on y.id = x.comp_id set x.sub_comp_id = '$n' where x.sub_comp_id = '$o' and y.company_id = '$from'");
+			}
+		}
+		// 2) Шикізат
+		$need = $ids("select distinct r.id from product_raw r where r.company_id = '$to' and r.id in (
+			select raw_id from product_comp where company_id = '$from'
+			union select x.raw_id from product_comp_part x join product_comp y on y.id = x.comp_id where y.company_id = '$from'
+			union select i.raw_id from waybill_item i join waybill w on w.id = i.waybill_id where w.company_id = '$from'
+			union select raw_id from product_raw_move where company_id = '$from'
+			union select raw_id from product_raw_stock where company_id = '$from'
+			union select i.raw_id from revision_item i join revision v on v.id = i.revision_id where v.company_id = '$from')");
+		foreach ($need as $o) {
+			$n = self::clone_row('product_raw', $o, $from); $made['product_raw'][$o] = $n;
+			self::q("update product_comp set raw_id = '$n' where raw_id = '$o' and company_id = '$from'");
+			self::q("update product_comp_part x join product_comp y on y.id = x.comp_id set x.raw_id = '$n' where x.raw_id = '$o' and y.company_id = '$from'");
+			self::q("update waybill_item i join waybill w on w.id = i.waybill_id set i.raw_id = '$n' where i.raw_id = '$o' and w.company_id = '$from'");
+			self::q("update product_raw_move set raw_id = '$n' where raw_id = '$o' and company_id = '$from'");
+			self::q("update product_raw_stock set raw_id = '$n' where raw_id = '$o' and company_id = '$from'");
+			self::q("update revision_item i join revision v on v.id = i.revision_id set i.raw_id = '$n' where i.raw_id = '$o' and v.company_id = '$from'");
+		}
+		// 3) Шикізат түрлері
+		foreach ($ids("select distinct t.id from company_raw_type t join product_raw r on r.type_id = t.id where t.company_id = '$to' and r.company_id = '$from'") as $o) {
+			$n = self::clone_row('company_raw_type', $o, $from); $made['company_raw_type'][$o] = $n;
+			self::q("update product_raw set type_id = '$n' where type_id = '$o' and company_id = '$from'");
+		}
+		// 4) Жеткізушілер
+		foreach ($ids("select distinct s.id from supplier s join waybill w on w.supplier_id = s.id where s.company_id = '$to' and w.company_id = '$from'") as $o) {
+			$n = self::clone_row('supplier', $o, $from); $made['supplier'][$o] = $n;
+			self::q("update waybill set supplier_id = '$n' where supplier_id = '$o' and company_id = '$from'");
+		}
+		// 5) Клиенттер: көшірмеде осы компанияның тапсырыстары мен кэшбэк қозғалысы ғана; түпнұсқадан сол сомалар алынады
+		$need = $ids("select distinct c.id from company_client c where c.company_id = '$to' and c.id in (
+			select client_id from retail_orders where company_id = '$from' union select client_id from company_client_cashback where company_id = '$from'
+			union select client_id from company_client_gift where company_id = '$from')");
+		foreach ($need as $o) {
+			$x = dev::row("select phone, user_id from company_client where id = '$o'");
+			$n = (int)self::one("select id from company_client where company_id = '$from' and (phone = " . self::s($x['phone']) . ($x['user_id'] ? " or user_id = '" . (int)$x['user_id'] . "'" : '') . ") limit 1");
+			if (!$n) { $n = self::clone_row('company_client', $o, $from); self::q("update company_client set cashback_balance = 0, orders_cnt = 0, total_sum = 0 where id = '$n'"); }
+			$made['company_client'][$o] = $n;
+			self::q("update retail_orders set client_id = '$n' where client_id = '$o' and company_id = '$from'");
+			self::q("update company_client_cashback set client_id = '$n' where client_id = '$o' and company_id = '$from'");
+			self::q("update company_client_gift set client_id = '$n' where client_id = '$o' and company_id = '$from'");
+			$cb = (int)self::one("select coalesce(sum(amount), 0) from company_client_cashback where client_id = '$n' and company_id = '$from'");
+			$cb0 = (int)self::one("select cashback_balance from company_client where id = '$n'");
+			$os = dev::row("select count(*) n, coalesce(sum(total), 0) s from retail_orders where client_id = '$n' and company_id = '$from' and (order_status is null or order_status not in (5, 6, 10))");
+			$os0 = dev::row("select orders_cnt n, total_sum s from company_client where id = '$n'");
+			$dn = (int)$os['n'] - (int)$os0['n']; $ds = (int)$os['s'] - (int)$os0['s']; $dc = $cb - $cb0;
+			self::q("update company_client set cashback_balance = '$cb', orders_cnt = '" . (int)$os['n'] . "', total_sum = '" . (int)$os['s'] . "' where id = '$n'");
+			self::q("update company_client set cashback_balance = cashback_balance - $dc, orders_cnt = greatest(0, orders_cnt - $dn), total_sum = greatest(0, total_sum - $ds) where id = '$o'");
+		}
+	}
+
+	public static function split($b, $uid) {
+		$b = (int)$b; $uid = (int)$uid;
+		if (!self::ready()) return t::w('Add the merge SQL to the database first', 'Алдымен базаға біріктіру SQL-ын қосыңыз');
+		$cb = dev::row("select * from company where id = '$b'");
+		if (!$cb || !$cb['merged_into']) return t::w('This company is not merged', 'Бұл компания біріктірілмеген');
+		$a = (int)$cb['merged_into'];
+		$bl = self::split_branches($a, $b);
+		if (!$bl) return t::w('No branches of this company were found', 'Бұл компанияның точкасы табылмады');
+		if (!(int)self::one("select count(*) from company_branch where company_id = '$a' and id not in (" . implode(',', $bl) . ")")) return t::w('The main company would have no branch left', 'Негізгі компанияда точка қалмайды');
+		$bls = implode(',', $bl);
+		$mg = dev::row("select * from company_merge where src_company_id = '$b' and dst_company_id = '$a' order by id desc limit 1");
+		$mmap = $mg ? (array)json_decode((string)$mg['map'], true) : [];
+
+		$drv = new mysqli_driver(); $old_rep = $drv->report_mode;
+		mysqli_report(MYSQLI_REPORT_OFF);
+		self::q("SET SESSION innodb_lock_wait_timeout = 60");
+		mysqli_begin_transaction(db::$connect);
+		try {
+			$now = date('Y-m-d H:i:s'); $cnt = []; $made = [];
+			// 1) Жолдар B-ға: тапсырыстар алдымен (кэшбэк, сыйлық, черновик солармен бірге)
+			$order = array_merge(['retail_orders'], array_values(array_diff(self::$move, ['retail_orders'])));
+			foreach ($order as $t) {
+				if (!self::has($t)) continue;
+				$c = self::split_cond($t, $a, $b, $bls);
+				if ($t == 'company_client_cashback' || $t == 'company_client_gift' || $t == 'retail_orders_draft' || $t == 'retail_orders_xpay')
+					$c = str_replace("retail_orders where branch_id in ($bls)", "retail_orders where company_id = '$b'", $c);
+				self::q("update `$t` set company_id = '$b', src_company_id = null where company_id = '$a' and $c");
+				$cnt[$t] = mysqli_affected_rows(db::$connect);
+			}
+			// 2) Біріктіруде архивке түскен жұмысшылар
+			$ar = isset($mmap['staff_archived']) ? array_map('intval', (array)$mmap['staff_archived']) : [];
+			if (!$mmap || !isset($mmap['staff_archived'])) // ескі біріктіру: тізім сақталмаған — A-да да белсенді жұмысшының B-дағы архив жолы
+				$ar = array_map('intval', array_column(self::rows("select s.id from company_staff s where s.company_id = '$b' and s.archive = 1 and s.user_id is not null
+					and exists (select 1 from company_staff x where x.company_id = '$a' and x.user_id = s.user_id and x.archive = 0)"), 'id'));
+			if ($ar) self::q("update company_staff set archive = 0 where company_id = '$b' and id in (" . implode(',', $ar) . ")");
+			$cnt['staff_unarchived'] = count($ar);
+			// 3) Екі жақтағы бөтен сілтемелер — көшірме
+			self::fix_refs($b, $a, $made);
+			self::fix_refs($a, $b, $made);
+			foreach ($made as $t => $m) $cnt['copied_' . $t] = count($m);
+			// 4) Компания қайта жеке
+			self::q("update company set merged_into = null where id = '$b'");
+			$bn = 0; foreach ($bl as $id) self::q("update company_branch set number = '" . (++$bn) . "' where id = '$id'");
+			if (dev::sub($b)) self::q("update company_sub set arh = 0, arh_dt = null, upd_dt = '$now' where company_id = '$b' and note like '→%'");
+			// 5) Журнал: соңғы біріктіру жазбасына бөлу белгісі
+			if ($mg) {
+				$c0 = (array)json_decode((string)$mg['counts'], true);
+				$c0['split'] = ['dt' => $now, 'user_id' => $uid, 'counts' => $cnt];
+				self::q("update company_merge set counts = " . self::s(json_encode($c0)) . " where id = '" . (int)$mg['id'] . "'");
+			}
+			mysqli_commit(db::$connect);
+			mysqli_report($old_rep);
+			return $cnt;
+		} catch (Throwable $e) {
+			mysqli_rollback(db::$connect);
+			mysqli_report($old_rep);
+			error_log('cmerge split: ' . $e->getMessage());
+			return t::w('Error, nothing changed', 'Қате, ештеңе өзгермеді') . ': ' . $e->getMessage();
+		}
+	}
+
+
 	private static function s($v) { return $v === null ? 'NULL' : "'" . mysqli_real_escape_string(db::$connect, (string)$v) . "'"; }
 	private static function dt($v) { return $v ? self::s($v) : 'NULL'; }
 }
