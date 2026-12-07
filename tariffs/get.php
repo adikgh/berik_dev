@@ -21,4 +21,9 @@
 		dev::trial_lims_save($_POST);
 		out(['ok' => true, 'msg' => t::w('Saved', 'Сақталды')]);
 	}
+	// Төлемесе жабу қосқышы (2026-12-08): company_plan_conf.enforce = 1 болса pos/adm/ktc/dist жабылады (config/plan.php)
+	if (isset($_GET['enforce'])) {
+		db::query("replace into company_plan_conf (k, v) values ('enforce', '" . (empty($_POST['enforce']) ? 0 : 1) . "')");
+		out(['ok' => true, 'msg' => t::w('Saved', 'Сақталды')]);
+	}
 	out(['ok' => false, 'msg' => t::w('Unknown action', 'Белгісіз әрекет')]);

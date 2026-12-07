@@ -23,6 +23,18 @@
 	$trial_n = 0; foreach (dev::trial_ids() as $cid => $x) if (dev::one("select paid_until from company_sub where company_id = '" . (int)$cid . "' and paid_until >= curdate()")) $trial_n++;
 ?>
 <? include "../block/header.php"; ?>
+	<? // Төлемесе жабу (2026-12-08): өшік — тек жолақ; қосулы — мерзімі өтіп 3 күн өтсе не модуль жоқ болса жабылады (pos, adm, Кухня, Раздача). Курьер мен клиент мәзірі ашық.
+		$enf = dev::one("select v from company_plan_conf where k = 'enforce'") === '1';
+		$exp = dev::rows("select c.id, c.name, s.paid_until, datediff(s.paid_until, curdate()) d from company_sub s join company c on c.id = s.company_id
+			where s.paid_until is not null and datediff(s.paid_until, curdate()) < 0 and coalesce(s.arh, 0) = 0 order by s.paid_until"); ?>
+	<form class="card" data-post="get.php?enforce" style="<?=$enf ? 'border:2px solid #dc2626' : ''?>">
+		<div class="card_h"><h2><i class="fal fa-lock"></i> <?=t::w('Close when unpaid', 'Төлемесе жабу')?></h2><small><?=$enf ? t::w('On', 'Қосулы') : t::w('Off', 'Өшік')?></small></div>
+		<p class="note" style="margin-top:0"><?=t::w('Off: only a warning bar. On: 5 days warning, 3 days grace, then the cashbox and admin close (only the Pay page stays open). A module missing from the tariff closes that section. Couriers and the client menu are never closed. Companies without a subscription date are not closed.', 'Өшік: тек ескерту жолағы. Қосулы: 5 күн ескерту, 3 күн grace, сосын касса мен админ жабылады (тек «Төлеу» беті ашық). Тарифте жоқ модуль — сол бөлім жабық. Курьер мен клиент мәзірі ешқашан жабылмайды. Жазылым күні жоқ компания жабылмайды.')?></p>
+		<label class="chk"><input type="checkbox" name="enforce" value="1" <?=$enf ? 'checked' : ''?>> <?=t::w('Close when unpaid', 'Төлемесе жабу')?></label>
+		<? if ($exp): ?><p class="note"><?=t::w('Expired now', 'Қазір мерзімі өткен')?>:
+			<? foreach ($exp as $i => $x): ?><?=$i ? ', ' : ''?><a href="/companies/item.php?id=<?=(int)$x['id']?>"><?=dev::h($x['name'])?></a> (<?=(int)$x['d'] >= -3 ? sprintf(t::w('grace, %d d. left', 'grace, %d күн қалды'), 3 + (int)$x['d']) : t::w('will close', 'жабылады')?>)<? endforeach ?></p><? endif ?>
+		<button class="btn btn_l" type="submit" style="margin-top:10px"><?=t::w('Save', 'Сақтау')?></button>
+	</form>
 	<div class="card">
 		<div class="card_h"><h2><i class="fal fa-calendar-alt"></i> <?=t::w('Payment for 1, 6, 12 and 24 months', '1, 6, 12 және 24 айлық төлем')?></h2></div>
 		<div class="tbl_w"><table class="tbl">
