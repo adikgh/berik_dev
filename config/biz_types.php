@@ -8,7 +8,7 @@
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v7';
+	const VER = 'bt:_v8';
 	public static $cid = 0;
 	public static $bid = 0;      // 2026-12-07: точка (company_branch.id), белгілі болса — сол точканың түрі
 	public static $type = null;
@@ -145,7 +145,7 @@ class bt {
 		$r = self::row("select id".($has ? ", biz_type" : "")." from company_branch where id = '".(int)$bid."' and company_id = '".(int)$cid."'");
 		if (!$r) return null;
 		$o = (int)@$r['biz_type'];
-		$r['own'] = isset(self::types()[$o]) ? $o : 0;
+		$r['own'] = isset(self::types()[$o]) && self::multi($cid) ? $o : 0; // бір точка: түр компанияда
 		return $r;
 	}
 	// Точканың нақты түрі: өз түрі ?? компания түрі (0 = таңдалмаған)
@@ -164,8 +164,11 @@ class bt {
 			$o = (int)@$x['biz_type']; $o = isset(self::types()[$o]) ? $o : 0;
 			$r[(int)$x['id']] = ['id' => (int)$x['id'], 'name' => $x['name'], 'own' => $o, 'type' => $o ?: $ct];
 		}
+		if (count($r) < 2) foreach ($r as $k => $x) { $r[$k]['own'] = 0; $r[$k]['type'] = $ct; } // бір точка: бәрі компанияда
 		return self::$brs[$cid] = $r;
 	}
+	// 2+ точка бар ма (бір точкалы компанияда точканың өз мәндері қолданылмайды — бәрі компания баптауы)
+	public static function multi($cid) { return count(self::branches($cid)) > 1; }
 	// Нақты баптау басым: жеткізу / өзімен / зал компанияда қосулы болса, түрге қарамай бар (Сушиде зал, Экспресте жеткізу т.б.)
 	private static $on = [];
 	public static function has($f) {
@@ -341,7 +344,7 @@ class bt {
 	public static function ot_ok() { foreach (self::OT as $k) if (!self::col('company_branch', $k)) return false; return true; }
 	// $c (company жолы) үстіне точканың мәндері
 	public static function ot($cid, $bid, $c) {
-		if (!(int)$bid || !self::ot_ok()) return $c;
+		if (!(int)$bid || !self::ot_ok() || !self::multi($cid)) return $c;
 		$b = self::row("select ".implode(', ', self::OT)." from company_branch where id = '".(int)$bid."' and company_id = '".(int)$cid."'");
 		if ($b) foreach (self::OT as $k) if ($b[$k] !== null) $c[$k] = $b[$k];
 		return $c;
@@ -386,6 +389,8 @@ class bt {
 			'bt:main_note' => ['Негізгі точканың түрі — компанияның әдепкі түрі: түрі таңдалмаған жаңа точка осыны алады.', 'The main location type is the company default: a new location with no type of its own gets it.', 'Тип основной точки — тип компании по умолчанию: его получает новая точка без своего типа.', 'Asosiy nuqta turi — kompaniyaning standart turi: o‘z turi tanlanmagan yangi nuqta shuni oladi.', 'Негизги точканын түрү — компаниянын демейки түрү: өз түрү тандалбаган жаңы точка ушуну алат.'],
 			'bt:Reset to company' => ['Компания түріне қайтару', 'Use the company type', 'Вернуть тип компании', 'Kompaniya turiga qaytarish', 'Компаниянын түрүнө кайтаруу'],
 			'bt:Reset done' => ['Точка компания түріне қайтарылды', 'The location now uses the company type', 'Точка снова использует тип компании', 'Nuqta kompaniya turiga qaytarildi', 'Точка компаниянын түрүнө кайтарылды'],
+			'bt:Pay and receipt' => ['Төлем және чек', 'Payment and receipt', 'Оплата и чек', 'To‘lov va chek', 'Төлөм жана чек'],
+			'bt:Place name' => ['Мекеме атауы (чекте)', 'Place name (on receipt)', 'Название заведения (в чеке)', 'Muassasa nomi (chekda)', 'Мекеменин аталышы (чекте)'],
 			'bt:Change' => ['Өзгерту', 'Change', 'Изменить', 'O‘zgartirish', 'Өзгөртүү'],
 			'bt:point_note' => ['Әр точканың өз түрі болады: касса, QR мәзір мен чек сол точкаға сай. Толықтыру тек қосады, ештеңе өшірмейді.', 'Each location has its own type: cashbox, QR menu and receipt follow it. Fill in only adds, it turns nothing off.', 'У каждой точки свой тип: касса, QR-меню и чек подстраиваются под него. «Дополнить» только добавляет и ничего не выключает.', 'Har bir nuqtaning o‘z turi bor: kassa, QR menyu va chek shunga moslanadi. To‘ldirish faqat qo‘shadi, hech narsani o‘chirmaydi.', 'Ар бир точканын өз түрү болот: касса, QR меню жана чек ошого ылайык. Толуктоо гана кошот, эч нерсени өчүрбөйт.'],
 			'bt:Business type' => ['Бизнес түрі', 'Business type', 'Тип бизнеса', 'Biznes turi', 'Бизнес түрү'],
