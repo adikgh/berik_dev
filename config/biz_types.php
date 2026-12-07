@@ -261,7 +261,10 @@ class bt {
 		}
 		foreach (['delivery' => 'bt:Delivery', 'yourself' => 'bt:Takeaway', 'coffee' => 'bt:Hall'] as $k => $l)
 			if (self::col('company', $k)) { $o = (int)@$co[$k]; $add(self::w($l), $on($o), $on($p[$k]), !$o && $p[$k], $oq("`$k` = '".(int)$p[$k]."'")); }
-		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$co['type_def']), $tn($p['type_def']), false, $oq("type_def = '".(int)$p['type_def']."'"));
+		// type_def бос ('') болса '—' (бұрын «Жеткізу» деп көрініп, 1-ге тең деп өткізіліп кететін)
+		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), (int)@$co['type_def'] ? $tn($co['type_def']) : '—', $tn($p['type_def']), !(int)@$co['type_def'], $oq("type_def = '".(int)$p['type_def']."'"));
+		// Сервис (Яндекс/Глово): кейтеринг пен оптта жоқ — тек толық шаблонда (жаңа компания) өшеді
+		if (in_array($id, [10, 11]) && self::col('company', 'service') && (int)@$co['service']) $add(self::w('bt:Service'), $on(1), $on(0), false, $oq("service = '0'"));
 		if (self::col('company', 'table_mode')) { $o = (int)@$co['table_mode']; $add(self::w('bt:Table mode'), $on($o), $on($p['table_mode']), !$o && $p['table_mode'], $oq("table_mode = '".(int)$p['table_mode']."'")); }
 		if (self::col('company', 'multi_cart')) {
 			$o = (int)@$c['multi_cart']; $pm = (int)$p['multi_cart_max'];
