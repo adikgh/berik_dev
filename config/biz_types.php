@@ -8,9 +8,11 @@
 if (!class_exists('bt', false)) {
 
 class bt {
-	const VER = 'bt:_v6';
+	const VER = 'bt:_v7';
 	public static $cid = 0;
+	public static $bid = 0;      // 2026-12-07: точка (company_branch.id), белгілі болса — сол точканың түрі
 	public static $type = null;
+	public static $types = [];   // точка белгісіз болса: компания мен барлық точкалардың түрлері (has() — кез келгенінде бар болса true)
 	private static $seeded = false;
 	private static $cols = [];
 
@@ -116,13 +118,53 @@ class bt {
 	}
 
 	// ---- компания түрі ----
-	public static function load($cid) {
-		self::$cid = (int)$cid; self::$type = null;
-		if (!self::$cid || !self::col('company', 'biz_type')) return null;
-		$r = self::row("select biz_type from company where id = '".self::$cid."'");
-		$t = $r ? (int)$r['biz_type'] : 0;
-		self::$type = isset(self::types()[$t]) ? $t : null;
+	// 2026-12-07: әр точканың өз түрі (company_branch.biz_type, NULL = компаниядан). load($cid, $bid): точка белгілі болса — сол точканың түрі;
+	// $bid = 0 (иесі, точкасы жоқ адам) — компания түрі, ал has() компания мен барлық точкалардың кез келгенінде бар болса true (ештеңе жасырылмайды)
+	public static function load($cid, $bid = 0) {
+		self::$cid = (int)$cid; self::$bid = 0; self::$type = null; self::$types = [];
+		if (!self::$cid) return null;
+		$ct = self::company_type(self::$cid);
+		$t = $ct;
+		if ((int)$bid && ($b = self::branch_row(self::$cid, (int)$bid))) { self::$bid = (int)$b['id']; if ($b['own']) $t = $b['own']; }
+		self::$type = $t ?: null;
+		if (!self::$bid && self::$type) {
+			self::$types = [self::$type];
+			foreach (self::branches(self::$cid) as $x) if ($x['type'] && !in_array($x['type'], self::$types)) self::$types[] = $x['type'];
+		}
 		return self::$type;
+	}
+	public static function company_type($cid) {
+		if (!self::col('company', 'biz_type')) return 0;
+		$r = self::row("select biz_type from company where id = '".(int)$cid."'");
+		$t = $r ? (int)$r['biz_type'] : 0;
+		return isset(self::types()[$t]) ? $t : 0;
+	}
+	// точканың өз түрі (own, 0 = компаниядан) — тек осы компанияның точкасы болса
+	private static function branch_row($cid, $bid) {
+		$has = self::col('company_branch', 'biz_type');
+		$r = self::row("select id".($has ? ", biz_type" : "")." from company_branch where id = '".(int)$bid."' and company_id = '".(int)$cid."'");
+		if (!$r) return null;
+		$o = (int)@$r['biz_type'];
+		$r['own'] = isset(self::types()[$o]) ? $o : 0;
+		return $r;
+	}
+	// Точканың нақты түрі: өз түрі ?? компания түрі (0 = таңдалмаған)
+	public static function branch($cid, $bid) {
+		$b = self::branch_row($cid, $bid);
+		return $b && $b['own'] ? $b['own'] : self::company_type($cid);
+	}
+	// [bid => ['id', 'name', 'own' (0 = компаниядан), 'type' (нақты)]]
+	private static $brs = [];
+	public static function branches($cid) {
+		$cid = (int)$cid;
+		if (isset(self::$brs[$cid])) return self::$brs[$cid];
+		$r = []; $ct = self::company_type($cid); $has = self::col('company_branch', 'biz_type');
+		$q = self::q("select id, name".($has ? ", biz_type" : "")." from company_branch where company_id = '$cid' order by number is null, number, id");
+		while ($q && $x = mysqli_fetch_assoc($q)) {
+			$o = (int)@$x['biz_type']; $o = isset(self::types()[$o]) ? $o : 0;
+			$r[(int)$x['id']] = ['id' => (int)$x['id'], 'name' => $x['name'], 'own' => $o, 'type' => $o ?: $ct];
+		}
+		return self::$brs[$cid] = $r;
 	}
 	// Нақты баптау басым: жеткізу / өзімен / зал компанияда қосулы болса, түрге қарамай бар (Сушиде зал, Экспресте жеткізу т.б.)
 	private static $on = [];
@@ -130,11 +172,12 @@ class bt {
 		if (!self::$type) return true;
 		$col = ['delivery' => 'delivery', 'pickup' => 'yourself', 'tables' => 'coffee'][$f] ?? '';
 		if ($col && self::$cid && self::col('company', $col)) {
-			if (!isset(self::$on[self::$cid])) self::$on[self::$cid] = self::row("select * from company where id = '".self::$cid."'") ?: [];
-			if ((int)@self::$on[self::$cid][$col]) return true;
+			$ok = self::$cid.'.'.self::$bid; // точка белгілі болса — точканың мәні (NULL = компанияныкі)
+			if (!isset(self::$on[$ok])) self::$on[$ok] = self::ot(self::$cid, self::$bid, self::row("select * from company where id = '".self::$cid."'") ?: []);
+			if ((int)@self::$on[$ok][$col]) return true;
 		}
-		$fl = self::feats(self::$type);
-		return !isset($fl[$f]) || $fl[$f];
+		foreach (self::$types ?: [self::$type] as $t) { $fl = self::feats($t); if (!isset($fl[$f]) || $fl[$f]) return true; }
+		return false;
 	}
 
 	// ---- сөздер ----
@@ -171,10 +214,19 @@ class bt {
 	}
 
 	// [[атауы, ескі, жаңа, қолдану], ...] — тек өзгеретіндері ($mode бойынша)
-	private static function plan($cid, $id, $mode) {
-		$cid = (int)$cid; $id = (int)$id; $r = [];
+	// $bid (2026-12-07): точканың түрі — company_branch.biz_type жазылады (негізгі точка не жалғыз точка болса company.biz_type-қа да,
+	// ескі код компания түрін оқиды). Толықтыру тек ҚОСАДЫ: точка бағандары сол точкаға, компания бағандары өшік не бос болса ғана.
+	// 2+ точкалы компанияда толық шаблон (өшіру) жоқ — басқа точкаға тиер еді.
+	public static function main_branch($cid) { $b = self::branches($cid); return $b ? (int)key($b) : 0; }
+	private static function plan($cid, $id, $mode, $bid = 0) {
+		$cid = (int)$cid; $id = (int)$id; $bid = (int)$bid; $r = [];
 		if (!$cid || !isset(self::types()[$id])) return $r;
 		$mode = self::mode($cid, $mode);
+		if ($bid) {
+			$brs = self::branches($cid);
+			if (!isset($brs[$bid])) return $r;
+			if ($mode == 'full' && count($brs) > 1) $mode = 'add';
+		}
 		$full = $mode == 'full'; $add_m = $mode != 'type';
 		$p = self::preset($id);
 		$c = self::row("select * from company where id = '$cid'") ?: [];
@@ -187,12 +239,26 @@ class bt {
 		};
 		$cq = function ($sql) use ($cid) { return function () use ($sql, $cid) { self::q("update company set $sql where id = '$cid'"); }; };
 
-		if (self::col('company', 'biz_type') && (int)@$c['biz_type'] !== $id)
+		if ($bid && self::col('company_branch', 'biz_type')) {
+			$own = $brs[$bid]['own']; $sync = $bid == self::main_branch($cid) && self::col('company', 'biz_type') && (int)@$c['biz_type'] !== $id;
+			if ($own !== $id || $sync) $r[] = [self::w('bt:Business type'), $own ? self::name($own) : ($brs[$bid]['type'] ? self::w('bt:From company').': '.self::name($brs[$bid]['type']) : '—'), self::name($id),
+				function () use ($cid, $bid, $id, $sync) {
+					self::q("update company_branch set biz_type = '$id' where id = '$bid' and company_id = '$cid'");
+					if ($sync) self::q("update company set biz_type = '$id' where id = '$cid'");
+					unset(self::$brs[$cid]);
+				}];
+		} elseif (self::col('company', 'biz_type') && (int)@$c['biz_type'] !== $id)
 			$r[] = [self::w('bt:Business type'), (int)@$c['biz_type'] ? self::name((int)$c['biz_type']) : '—', self::name($id), $cq("biz_type = '$id'")];
+		// тапсырыс түрлері: точка белгілі болса — сол точканың мәні (NULL = компанияныкі) және сол точкаға жазылады
+		$oq = $cq; $co = $c;
+		if ($bid && self::ot_ok()) {
+			$co = self::ot($cid, $bid, $c);
+			$oq = function ($sql) use ($cid, $bid) { return function () use ($sql, $cid, $bid) { self::ot_freeze($cid); self::q("update company_branch set $sql where id = '$bid' and company_id = '$cid'"); }; };
+		}
 		foreach (['delivery' => 'bt:Delivery', 'yourself' => 'bt:Takeaway', 'coffee' => 'bt:Hall'] as $k => $l)
-			if (self::col('company', $k)) { $o = (int)@$c[$k]; $add(self::w($l), $on($o), $on($p[$k]), !$o && $p[$k], $cq("`$k` = '".(int)$p[$k]."'")); }
-		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$c['type_def']), $tn($p['type_def']), false, $cq("type_def = '".(int)$p['type_def']."'"));
-		if (self::col('company', 'table_mode')) { $o = (int)@$c['table_mode']; $add(self::w('bt:Table mode'), $on($o), $on($p['table_mode']), !$o && $p['table_mode'], $cq("table_mode = '".(int)$p['table_mode']."'")); }
+			if (self::col('company', $k)) { $o = (int)@$co[$k]; $add(self::w($l), $on($o), $on($p[$k]), !$o && $p[$k], $oq("`$k` = '".(int)$p[$k]."'")); }
+		if (self::col('company', 'type_def')) $add(self::w('bt:Default type'), $tn(@$co['type_def']), $tn($p['type_def']), false, $oq("type_def = '".(int)$p['type_def']."'"));
+		if (self::col('company', 'table_mode')) { $o = (int)@$co['table_mode']; $add(self::w('bt:Table mode'), $on($o), $on($p['table_mode']), !$o && $p['table_mode'], $oq("table_mode = '".(int)$p['table_mode']."'")); }
 		if (self::col('company', 'multi_cart')) {
 			$o = (int)@$c['multi_cart']; $pm = (int)$p['multi_cart_max'];
 			$sql = "multi_cart = '".($pm ? 1 : 0)."'".($pm && self::col('company', 'multi_cart_max') ? ", multi_cart_max = '$pm'" : '');
@@ -200,7 +266,7 @@ class bt {
 		}
 		// чек ені: әр точка (бар компанияда тек «Автомат» тұрғанын толтырады)
 		if (self::col('company_branch', 'print_width')) {
-			$q = self::q("select id, name, print_width from company_branch where company_id = '$cid'");
+			$q = self::q("select id, name, print_width from company_branch where company_id = '$cid'".($bid ? " and id = '$bid'" : ''));
 			while ($q && $b = mysqli_fetch_assoc($q)) {
 				$set = in_array((int)$b['print_width'], [58, 80]); $bid = (int)$b['id']; $pw = (int)$p['width'];
 				$add(self::w('bt:Receipt width').' · '.$b['name'], $set ? (int)$b['print_width'].' мм' : self::w('bt:Auto'), $pw.' мм', !$set,
@@ -252,23 +318,76 @@ class bt {
 		return $r;
 	}
 
-	public static function diff($cid, $id, $mode = 'add') {
-		return array_map(function ($x) { return [$x[0], $x[1], $x[2]]; }, self::plan($cid, $id, $mode));
+	public static function diff($cid, $id, $mode = 'add', $bid = 0) {
+		return array_map(function ($x) { return [$x[0], $x[1], $x[2]]; }, self::plan($cid, $id, $mode, $bid));
 	}
 
 	// ---- қолдану ----
 	// кэшбэк, сыйлық, тариф, граммовка мұнда ҚОСЫЛМАЙДЫ — тек кеңес
-	public static function apply($cid, $id, $mode = 'type') {
-		$cid = (int)$cid; $id = (int)$id;
+	public static function apply($cid, $id, $mode = 'type', $bid = 0) {
+		$cid = (int)$cid; $id = (int)$id; $bid = (int)$bid;
 		if (!$cid || !isset(self::types()[$id]) || !self::row("select id from company where id = '$cid'")) return false;
-		foreach (self::plan($cid, $id, $mode) as $x) call_user_func($x[3]);
-		if (self::$cid == $cid) self::$type = $id;
+		if ($bid && !isset(self::branches($cid)[$bid])) return false;
+		foreach (self::plan($cid, $id, $mode, $bid) as $x) call_user_func($x[3]);
+		if ($bid) self::ot_union($cid);
+		unset(self::$brs[$cid]); self::$on = [];
+		if (self::$cid == $cid && (!$bid || $bid == self::$bid)) self::$type = $id;
+		return true;
+	}
+	// ---- точканың тапсырыс түрлері (2026-12-07) ----
+	// company_branch.delivery/yourself/coffee/service/table_mode/type_def: NULL = компанияныкі. Компания бағандары — барлық точканың бірігуі
+	// (бір точкада бар болса 1), ескі код (меню, аймақтар, кесте) ештеңені жасырмасын; type_def — негізгі точканыкі.
+	const OT = ['delivery', 'yourself', 'coffee', 'service', 'table_mode', 'type_def'];
+	public static function ot_ok() { foreach (self::OT as $k) if (!self::col('company_branch', $k)) return false; return true; }
+	// $c (company жолы) үстіне точканың мәндері
+	public static function ot($cid, $bid, $c) {
+		if (!(int)$bid || !self::ot_ok()) return $c;
+		$b = self::row("select ".implode(', ', self::OT)." from company_branch where id = '".(int)$bid."' and company_id = '".(int)$cid."'");
+		if ($b) foreach (self::OT as $k) if ($b[$k] !== null) $c[$k] = $b[$k];
+		return $c;
+	}
+	// бір точканы өзгертпес бұрын: NULL тұрған точкалар компанияның қазіргі мәнін алады (одан кейін компания бағаны бірігу болады)
+	public static function ot_freeze($cid) {
+		$cid = (int)$cid; if (!self::ot_ok()) return;
+		foreach (self::OT as $k) if (self::col('company', $k)) self::q("update company_branch b join company c on c.id = b.company_id set b.`$k` = ".($k == 'type_def' ? "cast(c.`$k` as unsigned)" : "c.`$k`")." where b.company_id = '$cid' and b.`$k` is null");
+	}
+	public static function ot_union($cid) {
+		$cid = (int)$cid; if (!self::ot_ok()) return;
+		$r = self::row("select ".implode(', ', array_map(function ($k) { return "max(`$k`) `$k`"; }, self::OT))." from company_branch where company_id = '$cid'");
+		if (!$r || $r['delivery'] === null) return;
+		$set = [];
+		foreach (['delivery', 'yourself', 'coffee', 'service', 'table_mode'] as $k) if (self::col('company', $k) && $r[$k] !== null) $set[] = "`$k` = '".(int)$r[$k]."'";
+		$m = self::main_branch($cid);
+		$td = $m ? self::row("select type_def from company_branch where id = '$m'") : null;
+		if ($td && $td['type_def'] !== null && self::col('company', 'type_def')) $set[] = "type_def = '".(int)$td['type_def']."'";
+		if ($set) self::q("update company set ".implode(', ', $set)." where id = '$cid'");
+		self::$on = [];
+	}
+
+	// Точканы компания түріне қайтару (biz_type = NULL). Негізгі точка компания түрін өзі ұстайды, оны қайтаруға болмайды.
+	public static function reset_branch($cid, $bid) {
+		$cid = (int)$cid; $bid = (int)$bid;
+		if (!self::col('company_branch', 'biz_type') || !isset(self::branches($cid)[$bid]) || $bid == self::main_branch($cid)) return false;
+		self::q("update company_branch set biz_type = NULL where id = '$bid' and company_id = '$cid'");
+		unset(self::$brs[$cid]);
 		return true;
 	}
 
 	// [kz, en, ru, uz, ky]
 	public static function words() {
 		return [
+			'bt:Kind' => ['Точка түрі', 'Location kind', 'Вид точки', 'Nuqta turi', 'Точканын түрү'],
+			'bt:Kind brand' => ['Бренд (бір ғимарат)', 'Brand (same building)', 'Бренд (одно здание)', 'Brend (bitta bino)', 'Бренд (бир имарат)'],
+			'bt:Kind place' => ['Бөлек орын', 'Separate place', 'Отдельное место', 'Alohida joy', 'Өзүнчө жер'],
+			'bt:kind_note' => ['Бренд — ас үй, қойма, накладной ортақ, тек мәзірі мен түрі бөлек. Бөлек орын — шынымен басқа жерде: өз баптауы, накладнойы мен қалдығы.', 'Brand: kitchen, stock and waybills are shared, only the menu and type differ. Separate place: really elsewhere, with its own settings, waybills and stock.', 'Бренд — кухня, склад и накладные общие, отдельные только меню и тип. Отдельное место — действительно в другом месте: свои настройки, накладные и остатки.', 'Brend — oshxona, ombor va nakladnoy umumiy, faqat menyu va turi alohida. Alohida joy — haqiqatan boshqa joyda: o‘z sozlamalari, nakladnoyi va qoldig‘i.', 'Бренд — ашкана, кампа жана накладной жалпы, менюсу жана түрү гана өзүнчө. Өзүнчө жер — чындап башка жерде: өз жөндөөлөрү, накладнойу жана калдыгы.'],
+			'bt:Point' => ['Точка', 'Location', 'Точка', 'Nuqta', 'Точка'],
+			'bt:From company' => ['Компаниядан', 'From company', 'От компании', 'Kompaniyadan', 'Компаниядан'],
+			'bt:Main point' => ['Негізгі точка', 'Main location', 'Основная точка', 'Asosiy nuqta', 'Негизги точка'],
+			'bt:main_note' => ['Негізгі точканың түрі — компанияның әдепкі түрі: түрі таңдалмаған жаңа точка осыны алады.', 'The main location type is the company default: a new location with no type of its own gets it.', 'Тип основной точки — тип компании по умолчанию: его получает новая точка без своего типа.', 'Asosiy nuqta turi — kompaniyaning standart turi: o‘z turi tanlanmagan yangi nuqta shuni oladi.', 'Негизги точканын түрү — компаниянын демейки түрү: өз түрү тандалбаган жаңы точка ушуну алат.'],
+			'bt:Reset to company' => ['Компания түріне қайтару', 'Use the company type', 'Вернуть тип компании', 'Kompaniya turiga qaytarish', 'Компаниянын түрүнө кайтаруу'],
+			'bt:Reset done' => ['Точка компания түріне қайтарылды', 'The location now uses the company type', 'Точка снова использует тип компании', 'Nuqta kompaniya turiga qaytarildi', 'Точка компаниянын түрүнө кайтарылды'],
+			'bt:Change' => ['Өзгерту', 'Change', 'Изменить', 'O‘zgartirish', 'Өзгөртүү'],
+			'bt:point_note' => ['Әр точканың өз түрі болады: касса, QR мәзір мен чек сол точкаға сай. Толықтыру тек қосады, ештеңе өшірмейді.', 'Each location has its own type: cashbox, QR menu and receipt follow it. Fill in only adds, it turns nothing off.', 'У каждой точки свой тип: касса, QR-меню и чек подстраиваются под него. «Дополнить» только добавляет и ничего не выключает.', 'Har bir nuqtaning o‘z turi bor: kassa, QR menyu va chek shunga moslanadi. To‘ldirish faqat qo‘shadi, hech narsani o‘chirmaydi.', 'Ар бир точканын өз түрү болот: касса, QR меню жана чек ошого ылайык. Толуктоо гана кошот, эч нерсени өчүрбөйт.'],
 			'bt:Business type' => ['Бизнес түрі', 'Business type', 'Тип бизнеса', 'Biznes turi', 'Бизнес түрү'],
 			'bt:Choose type' => ['Бизнес түрін таңдау', 'Choose business type', 'Выбор типа бизнеса', 'Biznes turini tanlash', 'Бизнес түрүн тандоо'],
 			'bt:type_note' => ['Түрді таңдасаңыз, касса, QR мәзір, чек және басқа баптаулар соған сай қойылады. Өнімдер, тапсырыстар, қызметкерлер мен клиенттер өзгермейді.', 'Pick a type and the cashbox, QR menu, receipt and other settings are set to match. Products, orders, staff and clients do not change.', 'Выберите тип, и касса, QR-меню, чек и другие настройки подстроятся под него. Товары, заказы, сотрудники и клиенты не меняются.', 'Turni tanlasangiz, kassa, QR menyu, chek va boshqa sozlamalar shunga moslanadi. Mahsulotlar, buyurtmalar, xodimlar va mijozlar o‘zgarmaydi.', 'Түрүн тандасаңыз, касса, QR меню, чек жана башка жөндөөлөр ага ылайык коюлат. Товарлар, буйрутмалар, кызматкерлер жана кардарлар өзгөрбөйт.'],
