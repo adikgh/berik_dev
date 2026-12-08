@@ -1,5 +1,6 @@
 <?php include "../config/core.php";
 	dev_only('tariffs');
+	$page_bases = true; // бір өнім базасының баптауы (жоғарыда база таңдалады)
 	$menu = 'tariffs'; $page_title = t::w('Tariffs', 'Тарифтер');
 	$page_sub = t::w('Monthly price. No discounts: a longer payment gets gift months (6 → +1, 12 → +2, 24 → +6).', 'Айлық баға. Жеңілдік жоқ: ұзақ төлесе сыйлық ай қосылады (6 → +1, 12 → +2, 24 → +6).');
 	$tar = dev::tariffs(true);
@@ -32,7 +33,7 @@
 		<p class="note" style="margin-top:0"><?=t::w('Off: only a warning bar. On: 5 days warning, 3 days grace, then the cashbox and admin close (only the Pay page stays open). A module missing from the tariff closes that section. Couriers and the client menu are never closed. Companies without a subscription date are not closed.', 'Өшік: тек ескерту жолағы. Қосулы: 5 күн ескерту, 3 күн grace, сосын касса мен админ жабылады (тек «Төлеу» беті ашық). Тарифте жоқ модуль — сол бөлім жабық. Курьер мен клиент мәзірі ешқашан жабылмайды. Жазылым күні жоқ компания жабылмайды.')?></p>
 		<label class="chk"><input type="checkbox" name="enforce" value="1" <?=$enf ? 'checked' : ''?>> <?=t::w('Close when unpaid', 'Төлемесе жабу')?></label>
 		<? if ($exp): ?><p class="note"><?=t::w('Expired now', 'Қазір мерзімі өткен')?>:
-			<? foreach ($exp as $i => $x): ?><?=$i ? ', ' : ''?><a href="/companies/item.php?id=<?=(int)$x['id']?>"><?=dev::h($x['name'])?></a> (<?=(int)$x['d'] >= -3 ? sprintf(t::w('grace, %d d. left', 'grace, %d күн қалды'), 3 + (int)$x['d']) : t::w('will close', 'жабылады')?>)<? endforeach ?></p><? endif ?>
+			<? foreach ($exp as $i => $x): ?><?=$i ? ', ' : ''?><a href="/companies/item.php?id=<?=(int)$x['id']?>&b=<?=dev::$b?>"><?=dev::h($x['name'])?></a> (<?=(int)$x['d'] >= -3 ? sprintf(t::w('grace, %d d. left', 'grace, %d күн қалды'), 3 + (int)$x['d']) : t::w('will close', 'жабылады')?>)<? endforeach ?></p><? endif ?>
 		<button class="btn btn_l" type="submit" style="margin-top:10px"><?=t::w('Save', 'Сақтау')?></button>
 	</form>
 	<div class="card">

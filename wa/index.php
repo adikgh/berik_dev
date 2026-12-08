@@ -1,6 +1,7 @@
 <?php include "../config/core.php";
 	dev_only('wa');
 	require __DIR__ . '/lib.php';
+	$page_bases = true; // бір өнім базасының баптауы (жоғарыда база таңдалады)
 	$menu = 'wa'; $page_title = 'WhatsApp';
 	$page_sub = t::w('Confirmation code for sign-in and password reset. One setting for the whole system.', 'Кіру мен парольді қалпына келтіру коды. Бүкіл жүйеге бір баптау.');
 	$wc = dwa_conf();

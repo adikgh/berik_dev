@@ -1,7 +1,7 @@
 <?
 // «Компания тіркеу» терезесі (админдегі pop_bl стилі). Ашу: data-pop=".cn_block" батырмасы не /companies/?add=1
 $cn_tar = dev::tariffs();
-$cn_refs = dev::rows("select id, nick, name from company_ref where arh = 0 order by nick");
+$cn_refs = dev::dev_rows("select id, nick, name from company_ref where arh = 0 order by nick");
 $cn_def = key($cn_tar);
 ?>
 	<div class="pop_bl pop_bl2 cn_block">
@@ -12,6 +12,18 @@ $cn_def = key($cn_tar);
 				<div class="btn btn_dd pop_close"><i class="fal fa-times"></i></div>
 			</div>
 			<form class="pop_bl_cl" data-post="/companies/get.php?company_add" autocomplete="off">
+				<input type="hidden" name="b" value="<?=dev::h(dev::$b)?>">
+				<? if (count(dev::$bases) > 1): ?>
+				<div class="form_c">
+					<div class="form_im">
+						<div class="form_span"><?=t::w('Product', 'Өнім')?>:</div>
+						<select class="form_txt" onchange="location.href='/companies/?add=1&b=' + this.value">
+							<? foreach (dev::$bases as $bk => $bx): ?><option value="<?=dev::h($bk)?>" <?=$bk === dev::$b ? 'selected' : ''?>><?=dev::h($bx['name'])?></option><? endforeach ?>
+						</select>
+						<i class="fal fa-database form_icon"></i>
+					</div>
+				</div>
+				<? endif ?>
 				<div class="form_c">
 					<div class="form_im">
 						<div class="form_span"><?=t::w('Company name', 'Компания атауы')?>:</div>

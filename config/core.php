@@ -1,5 +1,5 @@
 <?php
-// Әзірлеуші панелі: бөлек, толық тәуелсіз сайт (bdev.c, live devb.gprog.kz). Екі базаға ортақ: Berik POS мен Berik Duken. Басқа сайттың папкасын оқымайды:
+// Әзірлеуші панелі: бөлек, толық тәуелсіз сайт (bdev.c, live devb.gprog.kz). Барлық өнім базасына ортақ (Berik POS, Berik Duken, ...), ортақ база berik_dev. Басқа сайттың папкасын оқымайды:
 // керек config/, block/, products/tpl/, assets/ файлдарының өз көшірмесі осында. Тек база ортақ (config/db.php).
 // Кіру компания жұмысшыларынан бөлек: dev_staff кестесі, 5 рөл (config/lib.php → dev::$roles, dev::$access).
 
@@ -38,58 +38,15 @@ class fun {
 	}
 }
 
-// ---------- база: бір dev екі базаны ашады (Berik POS, Berik Duken) ----------
-// Кіру біреу: қолданушы, пароль, dev_staff (рөл, команда) әрқашан негізгі базада (бірінші, POS).
-// Таңдалған база тек деректерге (компаниялар, төлемдер, тарифтер, кілттер...). Ортақ үшінші база керек емес.
-// Әдетте ештеңе жазудың керегі жоқ: Duken базасы өзі табылады (SHOW DATABASES ішінен атында "duken" бар база).
-// Қаласаңыз config/db.php ішінде қолмен: public static $bases = ['pos' => 'berik_005', 'duken' => 'duken_001'];
-// мәні жол (база аты) не массив (['name' => ..., 'user' => ..., 'pass' => ..., 'host' => ...]). Таңдау: ?base=duken, cookie dev_base.
-$dev_base_names = ['pos' => 'Berik POS', 'duken' => 'Berik Duken'];
-$dev_bases_set = property_exists('db', 'bases') && is_array(db::$bases) && db::$bases;
-$dev_bases = $dev_bases_set ? db::$bases : ['pos' => db::$name];
-$dev_base_want = '';
-if (isset($_GET['base']) && preg_match('/^[a-z]+$/', $_GET['base'])) {
-	setcookie('dev_base', $_GET['base'], time() + 3600 * 24 * 365, '/');
-	$q = $_GET; unset($q['base']);
-	header('Location: ' . explode('?', $_SERVER['REQUEST_URI'])[0] . ($q ? '?' . http_build_query($q) : '')); exit();
-} elseif (isset($_COOKIE['dev_base'])) $dev_base_want = (string)$_COOKIE['dev_base'];
-
-// база баптауы: [host, user, pass, name]
-function dev_base_cfg($b) {
-	$c = [db::$host, db::$user, db::$pass, db::$name];
-	if (is_array($b)) { foreach (['host', 'user', 'pass', 'name'] as $i => $k) if (isset($b[$k])) $c[$i] = $b[$k]; }
-	else $c[3] = (string)$b;
-	return $c;
-}
-$dev_main_key = key($dev_bases);
-$dev_main_cfg = dev_base_cfg($dev_bases[$dev_main_key]);
-list(db::$host, db::$user, db::$pass, db::$name) = $dev_main_cfg;
-new db; // негізгі база (кіру осында)
+// ---------- базалар: бір dev барлық өнім базасын бірге басқарады (config/lib.php → dev::boot) ----------
+new db; // config/db.php-дегі база (MySQL қосылымы)
 mysqli_set_charset(db::$connect, 'utf8mb4');
-$dev_conn = ['main' => db::$connect, 'cur' => db::$connect];
-$dev_names = ['main' => db::$name, 'cur' => db::$name];
-
-// $bases жазылмаса: Duken базасын негізгі қосылымнан іздейміз
-if (!$dev_bases_set) {
-	$r = @mysqli_query(db::$connect, "show databases like '%duken%'");
-	if ($r && ($x = mysqli_fetch_row($r)) && $x[0] !== db::$name) $dev_bases['duken'] = $x[0];
-	unset($r, $x);
-}
-$dev_base = isset($dev_bases[$dev_base_want]) ? $dev_base_want : $dev_main_key;
-if ($dev_base !== $dev_main_key) {
-	$c = dev_base_cfg($dev_bases[$dev_base]);
-	if (!$dev_bases_set) $c = [$dev_main_cfg[0], $dev_main_cfg[1], $dev_main_cfg[2], $c[3]];
-	$cn = @mysqli_connect($c[0], $c[1], $c[2], $c[3]);
-	if ($cn) { mysqli_set_charset($cn, 'utf8mb4'); $dev_conn['cur'] = $cn; $dev_names['cur'] = $c[3]; }
-	else $dev_base = $dev_main_key; // қосыла алмаса негізгі база
-	unset($c, $cn);
-}
-define('DEV_BASE', $dev_base);
-define('DEV_BRAND', $dev_base_names[$dev_base] ?? ucfirst($dev_base));
-// Ауыстыру: dev_base_main() — кіру/команда үшін негізгі база; dev_base_use() — таңдалған база
-function dev_base_main() { db::$connect = $GLOBALS['dev_conn']['main']; db::$name = $GLOBALS['dev_names']['main']; }
-function dev_base_use() { db::$connect = $GLOBALS['dev_conn']['cur']; db::$name = $GLOBALS['dev_names']['cur']; }
-dev_base_use();
+dev::boot();
+define('DEV_BASE', dev::$b);
+define('DEV_BRAND', dev::bname());
+// Кіру мен команда ортақ базада, қалғаны ағымдағы өнім базасында
+function dev_base_main() { dev::on_dev(); }
+function dev_base_use() { dev::cur(); }
 date_default_timezone_set('Asia/Aqtau');
 // Cookie-лер host-only (domain жоқ): админ мен dev бір браузерде бөлек-бөлек кіріп тұрады. Сессия аты да бөлек.
 session_name('DEVSESS');

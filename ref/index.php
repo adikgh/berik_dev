@@ -1,9 +1,13 @@
 <?php include "../config/core.php";
 	dev_only('ref');
 	$menu = 'ref'; $page_title = t::w('Referrers', 'Шақырушылар'); $page_sub = t::w('People who bring companies: personal link, bonus 30% (months 1-3), 10% (4-12), 5% (13-24), 1% (25+)', 'Компания әкелген адамдар: жеке сілтеме, бонус 30% (1-3 ай), 10% (4-12), 5% (13-24), 1% (25+)');
-	$refs = dev::rows("select r.*, c.name cname from company_ref r left join company c on c.id = r.company_id order by r.arh, r.id desc");
-	$cnt = dev::rows("select ref_id, count(*) n from company_sub where ref_id is not null group by ref_id", 'ref_id');
-	$cs = dev::rows("select id, name from company order by name");
+	// Сатушылар ортақ базада (berik_dev), әкелген компаниялары барлық өнім базасынан саналады
+	$refs = dev::dev_rows("select * from company_ref order by arh, id desc");
+	$cnt = [];
+	foreach (dev::all_rows("select ref_id, count(*) n from company_sub where ref_id is not null group by ref_id") as $x) $cnt[$x['ref_id']]['n'] = (int)@$cnt[$x['ref_id']]['n'] + $x['n'];
+	$cs = dev::all_rows("select id, name from company order by name"); // өз компаниясы: кез келген базадан
+	$cname = []; foreach ($cs as $c) $cname[$c['_b'] . ':' . $c['id']] = $c['name'];
+	foreach ($refs as &$r) $r['cname'] = $r['company_id'] ? (@$cname[(dev::$common ? $r['base'] : key(dev::$bases)) . ':' . $r['company_id']] ?: '') : ''; unset($r);
 ?>
 <? include "../block/header.php"; ?>
 	<div class="grid g12">
@@ -32,7 +36,7 @@
 					<label><?=t::w('Phone', 'Телефон')?><input type="tel" name="phone" class="fr_phone" inputmode="tel" placeholder="8 (700) 000-00-00"></label>
 				</div>
 				<label class="mb"><?=t::w('Own company (can pay with bonus)', 'Өз компаниясы (бонуспен төлей алады)')?><select name="company_id" class="bsel_f"><option value="">— <?=t::w('none', 'жоқ')?> —</option>
-					<? foreach ($cs as $c): ?><option value="<?=$c['id']?>"><?=dev::h($c['name'])?></option><? endforeach ?>
+					<? foreach ($cs as $c): ?><option value="<?=$c['_b'] . ':' . $c['id']?>"><?=dev::h($c['name'])?><?=count(dev::$bases) > 1 ? ' · ' . dev::h(dev::bname($c['_b'])) : ''?></option><? endforeach ?>
 				</select></label>
 				<label class="mb"><?=t::w('Note', 'Ескертпе')?><input name="comment" maxlength="250"></label>
 				<button class="btn btn_g" type="submit"><i class="fal fa-plus"></i><?=t::w('Add', 'Қосу')?></button>

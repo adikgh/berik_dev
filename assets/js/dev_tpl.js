@@ -72,7 +72,7 @@
 		if (e.target.closest('.gt_dl')) return devAsk(cur.draft ? w('Reject the suggestion?', 'Ұсынысты өшіреміз бе?') : w('Delete the template?', 'Шаблонды өшіреміз бе?'), function () { post('tpl_del', { id: cur.id }); }, { ok: w('Delete', 'Өшіру'), danger: true });
 	});
 	function post(act, data, btn) {
-		var fd = new FormData(); fd.append('csrf', window.CSRF);
+		var fd = new FormData(); fd.append('csrf', window.CSRF); if (window.DEV_B) fd.append('b', window.DEV_B);
 		for (var k in data) fd.append(k, data[k]);
 		if (btn) btn.classList.add('loading'), btn.disabled = true;
 		return fetch('get.php?' + act, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (x) { return x.json(); }).then(function (d) {

@@ -22,7 +22,7 @@
 		if (!dev::can('company_add')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);
 		$r = dev::company_add($_POST, $user_id);
 		if (!is_int($r)) out(['ok' => false, 'msg' => $r]);
-		out(['ok' => true, 'msg' => t::w('Company registered', 'Компания тіркелді'), 'go' => '/companies/item.php?id=' . $r]);
+		out(['ok' => true, 'msg' => t::w('Company registered', 'Компания тіркелді'), 'go' => '/companies/item.php?id=' . $r . '&b=' . dev::$b]);
 	}
 
 	// Тегін сынақ: 14 күн, әр компанияға бір рет
@@ -40,7 +40,7 @@
 		$a = (int)@$_POST['to'];
 		$r = cmerge::run((int)@$_POST['id'], $a, $user_id);
 		if (!is_int($r)) out(['ok' => false, 'msg' => $r]);
-		out(['ok' => true, 'msg' => t::w('Merged', 'Біріктірілді'), 'go' => '/companies/item.php?id=' . $a]);
+		out(['ok' => true, 'msg' => t::w('Merged', 'Біріктірілді'), 'go' => '/companies/item.php?id=' . $a . '&b=' . dev::$b]);
 	}
 
 	// Біріктірілген компанияны қайта бөлу (config/merge.php cmerge::split)
@@ -50,7 +50,7 @@
 		$sid = (int)@$_POST['id'];
 		$r = cmerge::split($sid, $user_id);
 		if (!is_array($r)) out(['ok' => false, 'msg' => $r]);
-		out(['ok' => true, 'msg' => t::w('Split', 'Бөлінді'), 'go' => '/companies/item.php?id=' . $sid]);
+		out(['ok' => true, 'msg' => t::w('Split', 'Бөлінді'), 'go' => '/companies/item.php?id=' . $sid . '&b=' . dev::$b]);
 	}
 
 	// Архивке салу / архивтен шығару
@@ -162,7 +162,7 @@
 		if (!isset(bt::types()[$bid])) out(['ok' => false, 'msg' => bt::w('bt:Pick first')]);
 		$md = bt::mode($cid, (string)@$_POST['bt_mode']); // бар компанияда: тек түр не керегін қосу, ештеңе өшпейді
 		bt::apply($cid, $bid, $md);
-		out(['ok' => true, 'msg' => bt::w($md == 'type' ? 'bt:Saved type' : 'bt:Applied'), 'go' => '/companies/settings.php?id=' . $cid . '#bt']);
+		out(['ok' => true, 'msg' => bt::w($md == 'type' ? 'bt:Saved type' : 'bt:Applied'), 'go' => '/companies/settings.php?id=' . $cid . '&b=' . dev::$b . '#bt']);
 	}
 
 	if (isset($_GET['cs_save']) || isset($_GET['br_save']) || isset($_GET['br_add'])) {

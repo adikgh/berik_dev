@@ -20,6 +20,7 @@
 		var fd = data instanceof FormData ? data : new FormData();
 		if (!(data instanceof FormData)) for (var k in data) fd.append(k, data[k]);
 		fd.append('csrf', window.CSRF || '');
+		if (window.DEV_B && !fd.has('b')) fd.append('b', window.DEV_B); // бет қай базада ашылса, сұрау да сол базаға
 		return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' }).then(function (r) { return r.json(); });
 	};
 

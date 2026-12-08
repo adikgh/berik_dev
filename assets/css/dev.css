@@ -165,9 +165,9 @@
 .cn_chk{ display: flex; align-items: center; gap: 10px; margin-top: 20px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .cn_chk input{ width: 18px; height: 18px; accent-color: var(--bp-green, #16a34a); }
 
-/* Екі база: Berik POS / Berik Duken ауыстырғышы */
-.acc_base .acc_lang_c{ grid-template-columns: repeat(2, 1fr); }
-.acc_base .acc_lang_i{ white-space: nowrap; padding: 0 8px; }
-.lg_bases{ display: flex; gap: 8px; margin-top: 18px; }
-.lg_base{ flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border: 1px solid #e6e8e4; border-radius: 10px; font-size: 14px; font-weight: 600; color: #767c78; text-decoration: none; }
-.lg_base_act{ border-color: #0EA768; color: #08794b; background: #effaf4; }
+/* Өнім базалары: сүзгі батырмалары мен жолдағы белгі */
+.b_tabs{ margin-right: 8px; }
+.b_badge{ display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 18px; vertical-align: middle; background: #eef1ee; color: #5b625e; white-space: nowrap; }
+.b_pos{ background: #e7f6ee; color: #08794b; }
+.b_duken{ background: #fff1e0; color: #a15c00; }
+.nm .b_badge{ margin-left: 0; margin-right: 6px; }

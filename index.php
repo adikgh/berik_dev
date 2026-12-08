@@ -13,8 +13,8 @@
 
 			<div class="lg_side">
 				<div class="lg_brand">
-					<span class="lg_logo"><img src="/assets/img/logo/berik-icon.svg" alt="<?=dev::h(DEV_BRAND)?>" width="44" height="44"></span>
-					<span class="lg_name"><span>BERIK <b><?=DEV_BASE == 'duken' ? 'DUKEN' : 'POS'?></b></span><small>Developer</small></span>
+					<span class="lg_logo"><img src="/assets/img/logo/berik-icon.svg" alt="BERIK" width="44" height="44"></span>
+					<span class="lg_name"><span>BERIK <b>DEV</b></span><small>Developer</small></span>
 				</div>
 				<div class="lg_side_t">
 					<h2 class="lg_slogan"><?=t::w('All companies in one place', 'Барлық компания бір жерде')?></h2>
@@ -24,7 +24,7 @@
 						<li><i class="fal fa-user-friends"></i><span><?=t::w('Referrers and bonuses', 'Шақырушылар мен бонустар')?></span></li>
 					</ul>
 				</div>
-				<div class="lg_side_f">© <?=dev::h(DEV_BRAND)?>, <?=date('Y')?></div>
+				<div class="lg_side_f">© Berik, <?=date('Y')?></div>
 			</div>
 
 			<div class="lg_main">
@@ -35,13 +35,6 @@
 						<p class="lg_p"><?=t::w('Enter your phone number and password', 'Телефон нөміріңіз бен парольді жазыңыз')?></p>
 					</div>
 					<? include DEV_ROOT . '/block/sign_form.php'; ?>
-					<? if (count($dev_bases) > 1): ?>
-						<div class="lg_bases">
-							<? foreach ($dev_bases as $bk => $bv): ?>
-								<a class="lg_base <?=DEV_BASE == $bk ? 'lg_base_act' : ''?>" href="?base=<?=dev::h($bk)?>"><i class="fal fa-database"></i> <?=dev::h($dev_base_names[$bk] ?? $bk)?></a>
-							<? endforeach ?>
-						</div>
-					<? endif ?>
 				</div>
 				<a class="lg_made gprog_bl gp_made" href="https://gprog.kz" target="_blank" rel="noopener"><span>#gprog-та</span><span class="gprog_heart"><i class="fas fa-heart"></i></span><span>жасалған</span></a>
 			</div>

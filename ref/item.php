@@ -1,12 +1,13 @@
 <?php include "../config/core.php";
 	dev_only('ref');
 	$menu = 'ref';
-	$ref = dev::row("select * from company_ref where id = '" . (int)@$_GET['id'] . "'");
+	$ref = dev::dev_row("select * from company_ref where id = '" . (int)@$_GET['id'] . "'");
 	if (!$ref) { header('location: /ref/'); exit(); }
 	$page_title = $ref['nick'];
 	$page_back = ['/ref/', t::w('Referrers', 'Шақырушылар')];
 	$page_sub = dev::h(trim($ref['name'] . ' · ' . $ref['phone'], ' ·')) . ($ref['arh'] ? ' · ' . t::w('deleted', 'өшірілген') : '');
-	$cs = dev::rows("select id, name from company order by name");
+	$cs = dev::all_rows("select id, name from company order by name");
+	$ref_cv = $ref['company_id'] ? (dev::$common ? $ref['base'] : key(dev::$bases)) . ':' . $ref['company_id'] : '';
 	$edit = true;
 ?>
 <? include "../block/header.php"; ?>
@@ -20,7 +21,7 @@
 				<label><?=t::w('Name', 'Аты')?><input name="name" value="<?=dev::h($ref['name'])?>"></label>
 				<label><?=t::w('Phone', 'Телефон')?><input type="tel" name="phone" class="fr_phone" inputmode="tel" placeholder="8 (700) 000-00-00" value="<?=dev::h($ref['phone'])?>"></label>
 				<label><?=t::w('Own company', 'Өз компаниясы')?><select name="company_id" class="bsel_f"><option value="">— <?=t::w('none', 'жоқ')?> —</option>
-					<? foreach ($cs as $c): ?><option value="<?=$c['id']?>" <?=$c['id'] == $ref['company_id'] ? 'selected' : ''?>><?=dev::h($c['name'])?></option><? endforeach ?>
+					<? foreach ($cs as $c): $cv = $c['_b'] . ':' . $c['id']; ?><option value="<?=$cv?>" <?=$cv === $ref_cv ? 'selected' : ''?>><?=dev::h($c['name'])?><?=count(dev::$bases) > 1 ? ' · ' . dev::h(dev::bname($c['_b'])) : ''?></option><? endforeach ?>
 				</select></label>
 			</div>
 			<label class="mb"><?=t::w('Note', 'Ескертпе')?><input name="comment" value="<?=dev::h($ref['comment'])?>"></label>

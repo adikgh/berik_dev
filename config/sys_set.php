@@ -7,7 +7,9 @@
 if (!function_exists('sys_set')) {
 
 	function sys_set_all($reload = false) {
-		static $all = null;
+		static $cache = []; // dev бірнеше базамен жұмыс істейді: кэш база аты бойынша
+		$ck = class_exists('db', false) && isset(db::$name) ? (string)db::$name : '';
+		$all = $cache[$ck] ?? null;
 		if ($all !== null && !$reload) return $all;
 		$rows = null;
 		try {
@@ -21,7 +23,7 @@ if (!function_exists('sys_set')) {
 			}
 		} catch (Throwable $e) { $rows = []; } // кесте әлі жоқ
 		if ($rows === null) return []; // база әлі қосылмаған: кэштемейміз
-		return $all = $rows;
+		return $cache[$ck] = $rows;
 	}
 
 	function sys_set($k, $def = '') {

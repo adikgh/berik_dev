@@ -3,6 +3,7 @@
 	// BotFather → /revoke (не жаңа бот) → жаңа токенді осында қойып сақтау → webhook өзі қайта тіркеледі.
 	dev_only('tg');
 	require __DIR__ . '/lib.php';
+	$page_bases = true; // бір өнім базасының баптауы (жоғарыда база таңдалады)
 	$menu = 'tg'; $page_title = t::w('Telegram bot', 'Telegram бот');
 	$page_sub = t::w('One bot for the whole system: orders go to each company group.', 'Бүкіл жүйеге бір бот: тапсырыстар әр компанияның тобына барады.');
 	$tbl_ok = (bool)dev::row("SHOW TABLES LIKE 'sys_setting'");

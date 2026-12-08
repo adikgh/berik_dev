@@ -2,6 +2,7 @@
 	dev_only('tpl');
 	// Граммовка шаблондары: барлық компанияға ортақ. Компаниялар админде тағам картасында не Себес бетінде қолданады.
 	// Кестелер: grammovka_tpl (arh: 0 = шаблон, 1 = өшірілген, 2 = ЖИ ұсынысы, әлі бекітілмеген), grammovka_tpl_item.
+	$page_bases = true; // бір өнім базасының баптауы (жоғарыда база таңдалады)
 	$menu = 'tpl'; $page_title = t::w('Recipe templates', 'Граммовка шаблондары');
 	$ready = mysqli_num_rows(db::query("SHOW TABLES LIKE 'grammovka_tpl_item'")) > 0;
 	$tab = in_array(@$_GET['t'], ['ai', 'semi']) ? $_GET['t'] : '';

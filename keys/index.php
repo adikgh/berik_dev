@@ -2,6 +2,7 @@
 	// Жүйе кілттері базада (sys_setting): файл өзгертпей осы жерден ауыстырылады. Құпия мән толық көрсетілмейді.
 	dev_only('keys');
 	require __DIR__ . '/lib.php';
+	$page_bases = true; // бір өнім базасының баптауы (жоғарыда база таңдалады)
 	$menu = 'keys'; $page_title = t::w('Keys', 'Кілттер');
 	$page_sub = t::w('API keys and secrets of the whole system. They are kept in the database, not in files or git.', 'Бүкіл жүйенің API кілттері мен құпиялары. Олар базада сақталады, файлда да, git-те де жоқ.');
 	$tbl_ok = (bool)dev::row("SHOW TABLES LIKE 'sys_setting'");

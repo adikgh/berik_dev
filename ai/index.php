@@ -1,5 +1,6 @@
 <?php include "../config/core.php";
 	dev_only('ai');
+	$page_bases = true; // бір өнім базасының баптауы (жоғарыда база таңдалады)
 	$menu = 'ai'; $page_title = t::w('AI costs', 'ЖИ шығыны'); $page_sub = t::w('Every Claude call in all companies: model, tokens, price', 'Барлық компанияда Claude әр шақырылғанда: модель, токен, баға');
 	// Кезең: ?m=2026-11 (ай), ?y=2026 (жыл), ?all=1
 	if (isset($_GET['all'])) { $from = '2000-01-01'; $to = '2100-01-01'; $title = t::w('All time', 'Барлық уақыт'); $prev = $next = null; $mode = 'all'; }
@@ -59,7 +60,7 @@
 		<div class="tbl_w"><table class="tbl">
 			<thead><tr><th><?=t::w('Company', 'Компания')?></th><th class="num"><?=t::w('Calls', 'Шақыру')?></th><th class="num"><?=t::w('Input tokens', 'Кіріс токен')?></th><th class="num"><?=t::w('Output tokens', 'Шығыс токен')?></th><th class="num">$</th><th class="num">₸</th><th><?=t::w('Last', 'Соңғы')?></th></tr></thead>
 			<tbody><? foreach ($by_c as $r): ?>
-				<tr class="<?=$r['company_id'] ? 'lnk' : ''?>" <?=$r['company_id'] ? 'data-href="/companies/item.php?id=' . (int)$r['company_id'] . '"' : ''?>>
+				<tr class="<?=$r['company_id'] ? 'lnk' : ''?>" <?=$r['company_id'] ? 'data-href="/companies/item.php?id=' . (int)$r['company_id'] . '&b=' . dev::$b . '"' : ''?>>
 					<td><b><?=dev::h($r['name'] ?: t::w('No company', 'Компаниясыз'))?></b></td>
 					<td class="num"><?=(int)$r['n']?></td><td class="num"><?=$tk($r['tin'])?></td><td class="num"><?=$tk($r['tout'])?></td>
 					<td class="num"><b><?=$usd($r['usd'])?></b></td><td class="num"><?=$kzt($r['usd'])?></td>

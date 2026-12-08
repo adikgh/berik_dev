@@ -69,6 +69,125 @@ class dev {
 	}
 	public static function one($sql) { $q = db::query($sql); $r = $q ? mysqli_fetch_row($q) : null; return $r ? $r[0] : null; }
 
+	// ---------- базалар ----------
+	// Ортақ база (berik_dev): кіру, команда (dev_staff), сатушылар (company_ref, company_ref_out), өнім базаларының тізімі (dev_base).
+	// Өнім базалары (Berik POS, Berik Duken, ...): компаниялар, жазылым, төлемдер, бонустар. Тізімдер барлық базадан бірге жиналады.
+	// berik_dev әлі жоқ болса: базалар db::$bases-тен не db::$name (+ атында duken бар база), ортақ рөлін бірінші база атқарады.
+	public static $bases = [];     // code => ['code', 'name', 'cfg' => [host, user, pass, db]]
+	public static $cx = [];        // code => mysqli ('_dev' = ортақ база)
+	public static $b = '';         // ағымдағы өнім базасы
+	public static $common = false; // berik_dev бар ма
+	public static $dev_db = 'berik_dev';
+	public static $base_names = ['pos' => 'Berik POS', 'duken' => 'Berik Duken'];
+
+	public static function boot() {
+		$cfg = [db::$host, db::$user, db::$pass, db::$name];
+		$main = db::$connect;
+		$own = property_exists('db', 'bases') && is_array(db::$bases) && db::$bases ? db::$bases : [];
+		if (property_exists('db', 'dev') && (string)db::$dev !== '') self::$dev_db = (string)db::$dev;
+		$dc = null;
+		$q = @mysqli_query($main, "show databases like '" . mysqli_real_escape_string($main, self::$dev_db) . "'");
+		if ($q && mysqli_num_rows($q)) $dc = @mysqli_connect($cfg[0], $cfg[1], $cfg[2], self::$dev_db);
+		if ($dc && ($q = @mysqli_query($dc, "show tables like 'dev_base'")) && mysqli_num_rows($q)) {
+			mysqli_set_charset($dc, 'utf8mb4');
+			self::$common = true;
+			self::$cx['_dev'] = $dc;
+			$q = mysqli_query($dc, "select code, name, db_name from dev_base where arh = 0 order by number, id");
+			while ($q && ($r = mysqli_fetch_assoc($q))) self::$bases[$r['code']] = ['code' => $r['code'], 'name' => $r['name'], 'cfg' => [$cfg[0], $cfg[1], $cfg[2], $r['db_name']]];
+			foreach ($own as $k => $v) if (isset(self::$bases[$k]) && is_array($v)) foreach (['host', 'user', 'pass', 'name'] as $i => $f) if (isset($v[$f])) self::$bases[$k]['cfg'][$i] = $v[$f];
+		} else {
+			if ($dc) mysqli_close($dc);
+			$list = $own ?: ['pos' => db::$name];
+			if (!$own) {
+				$q = @mysqli_query($main, "show databases like '%duken%'");
+				if ($q && ($x = mysqli_fetch_row($q)) && $x[0] !== db::$name) $list['duken'] = $x[0];
+			}
+			foreach ($list as $k => $v) {
+				$c = $cfg;
+				if (is_array($v)) { foreach (['host', 'user', 'pass', 'name'] as $i => $f) if (isset($v[$f])) $c[$i] = $v[$f]; } else $c[3] = (string)$v;
+				self::$bases[$k] = ['code' => $k, 'name' => self::$base_names[$k] ?? ucfirst($k), 'cfg' => $c];
+			}
+		}
+		if (!self::$bases) self::$bases['pos'] = ['code' => 'pos', 'name' => 'Berik POS', 'cfg' => $cfg];
+		foreach (self::$bases as $k => $x) if ($x['cfg'] == $cfg) { self::$cx[$k] = $main; break; }
+		if (!self::$common) self::$cx['_dev'] = self::cx(key(self::$bases));
+		// ағымдағы база: ?b= (GET/POST), әйтпесе соңғы ашылғаны (cookie dev_b), әйтпесе бірінші
+		$b = (string)($_POST['b'] ?? $_GET['b'] ?? '');
+		if (isset(self::$bases[$b]) && isset($_GET['b']) && @$_COOKIE['dev_b'] !== $b) setcookie('dev_b', $b, time() + 3600 * 24 * 365, '/');
+		if (!isset(self::$bases[$b])) $b = (string)@$_COOKIE['dev_b'];
+		self::$b = isset(self::$bases[$b]) && self::cx($b) ? $b : key(self::$bases);
+		self::cur();
+	}
+	// Базаға қосылым (керек болғанда ашылады)
+	public static function cx($k) {
+		if (array_key_exists($k, self::$cx)) return self::$cx[$k];
+		if (!isset(self::$bases[$k])) return null;
+		$c = self::$bases[$k]['cfg'];
+		$cn = @mysqli_connect($c[0], $c[1], $c[2], $c[3]);
+		if ($cn) mysqli_set_charset($cn, 'utf8mb4');
+		return self::$cx[$k] = $cn ?: null;
+	}
+	public static function on($k) {
+		$cn = self::cx($k);
+		if (!$cn) return false;
+		db::$connect = $cn;
+		db::$name = $k === '_dev' ? (self::$common ? self::$dev_db : self::$bases[key(self::$bases)]['cfg'][3]) : self::$bases[$k]['cfg'][3];
+		return true;
+	}
+	public static function on_dev() { self::on('_dev'); }
+	public static function cur() { self::on(self::$b); }
+	public static function bname($k = null) { $k = $k ?? self::$b; return self::$bases[$k]['name'] ?? $k; }
+	// Әр базада $fn($code) орындалады, нәтижелері [code => ...]. $only — тек бір база (сүзгі)
+	public static function each($fn, $only = '') {
+		$r = [];
+		foreach (self::$bases as $k => $x) {
+			if ($only !== '' && $only !== $k) continue;
+			if (!self::on($k)) continue;
+			$r[$k] = $fn($k);
+		}
+		self::cur();
+		return $r;
+	}
+	// Барлық базадан жолдар бір тізімге: әр жолға _b (база коды) қосылады
+	public static function all_rows($sql, $only = '') {
+		$r = [];
+		foreach (self::each(function () use ($sql) { return self::rows($sql); }, $only) as $k => $rows) foreach ($rows as $x) { $x['_b'] = $k; $r[] = $x; }
+		return $r;
+	}
+	public static function all_sum($sql, $only = '') { return array_sum(array_map('floatval', self::each(function () use ($sql) { return self::one($sql); }, $only))); }
+	// Ортақ базада бір сұрау, кейін ағымдағы базаға қайтады
+	public static function dev_rows($sql, $key = null) { self::on_dev(); $r = self::rows($sql, $key); self::cur(); return $r; }
+	public static function dev_row($sql) { self::on_dev(); $r = self::row($sql); self::cur(); return $r; }
+	public static function dev_one($sql) { self::on_dev(); $r = self::one($sql); self::cur(); return $r; }
+	public static function dev_q($sql) { self::on_dev(); $r = db::query($sql); $id = (int)mysqli_insert_id(db::$connect); self::cur(); return $r ? ($id ?: true) : false; }
+	// Тізім сүзгісі: ?b= бос болса барлық база
+	public static function filt() { $b = (string)@$_GET['b']; return isset(self::$bases[$b]) ? $b : ''; }
+	// Сүзгі батырмалары (база бірден көп болса). $all: «Барлығы» батырмасы бар ма
+	public static function base_tabs($all = true, $cur = null) {
+		if (count(self::$bases) < 2) return '';
+		$cur = $cur ?? ($all ? self::filt() : self::$b);
+		$h = '<div class="tabs b_tabs">';
+		$q = $_GET; unset($q['b']);
+		if ($all) $h .= '<a href="?' . self::h(http_build_query($q)) . '" class="' . ($cur === '' ? 'on' : '') . '">' . t::w('All', 'Барлығы') . '</a>';
+		foreach (self::$bases as $k => $x) $h .= '<a href="?' . self::h(http_build_query(array_merge($q, ['b' => $k]))) . '" class="' . ($cur === $k ? 'on' : '') . '">' . self::h($x['name']) . '</a>';
+		return $h . '</div>';
+	}
+	// Жолдағы база белгісі (база бірден көп болса)
+	public static function bbadge($k) { return count(self::$bases) < 2 ? '' : '<span class="b_badge b_' . self::h($k) . '">' . self::h(self::bname($k)) . '</span>'; }
+	// Сатушы ортақ базада өзгерсе, әр өнім базасындағы көшірмесі де жаңарады (id бірдей, ?code= тіркеуі үшін)
+	public static function ref_mirror($id) {
+		if (!self::$common) return;
+		$r = self::dev_row("select * from company_ref where id = '" . (int)$id . "'");
+		if (!$r) return;
+		self::each(function ($k) use ($r) {
+			$cid = ($r['base'] ?? '') === $k && $r['company_id'] ? "'" . (int)$r['company_id'] . "'" : "NULL";
+			db::query("replace into company_ref (id, nick, name, phone, company_id, comment, arh, ins_dt) values ('" . (int)$r['id'] . "', '" . self::e($r['nick']) . "', '" . self::e($r['name']) . "', "
+				. ($r['phone'] ? "'" . self::e($r['phone']) . "'" : "NULL") . ", $cid, '" . self::e($r['comment']) . "', '" . (int)$r['arh'] . "', '" . self::e($r['ins_dt']) . "')");
+		});
+	}
+	// company_ref_out: ортақ базада base бағаны бар
+	public static function out_base_sql() { return self::$common ? ", base = '" . self::e(self::$b) . "'" : ''; }
+
 	// ---------- кестелер ----------
 	public static function install() {
 		if (mysqli_num_rows(db::query("SHOW TABLES LIKE 'dev_staff'"))) {
@@ -354,8 +473,8 @@ class dev {
 		return 0;
 	}
 	public static function ref_balance($rid) {
-		$in = (int)self::one("select coalesce(sum(amount),0) from company_ref_bonus where ref_id = '" . (int)$rid . "'");
-		$out = (int)self::one("select coalesce(sum(amount),0) from company_ref_out where ref_id = '" . (int)$rid . "'");
+		$in = (int)self::all_sum("select coalesce(sum(amount),0) from company_ref_bonus where ref_id = '" . (int)$rid . "'"); // барлық базадан
+		$out = (int)self::dev_one("select coalesce(sum(amount),0) from company_ref_out where ref_id = '" . (int)$rid . "'"); // ортақ базада
 		return ['in' => $in, 'out' => $out, 'left' => $in - $out];
 	}
 	public static function nick_clean($s) {
@@ -399,7 +518,7 @@ class dev {
 		self::sub_save($cid, ['tariff_id' => $t['id'], 'paid_until' => $to]);
 
 		if ($ref_pay) {
-			db::query("insert into company_ref_out (ref_id, amount, kind, payment_id, comment, user_id) values ('" . (int)$ref_pay['id'] . "', '$amount', 'sub', '$pid', '" . self::e(t::w('Subscription payment', 'Жазылым төлемі')) . "', '" . (int)$uid . "')");
+			self::dev_q("insert into company_ref_out set ref_id = '" . (int)$ref_pay['id'] . "', amount = '$amount', kind = 'sub', payment_id = '$pid', comment = '" . self::e(t::w('Subscription payment', 'Жазылым төлемі')) . "', user_id = '" . (int)$uid . "'" . self::out_base_sql());
 		} else self::ref_bonus_add($pid);
 		return $pid;
 	}
@@ -431,7 +550,8 @@ class dev {
 		if ($last !== (int)$pay['id']) return t::w('Only the last payment can be cancelled', 'Тек соңғы төлемді болдырмауға болады');
 		db::query("update company_payment set arh = 1 where id = '" . (int)$pid . "'");
 		db::query("delete from company_ref_bonus where payment_id = '" . (int)$pid . "'");
-		db::query("delete from company_ref_out where payment_id = '" . (int)$pid . "'");
+		$ob = self::out_base_sql() ? " and base = '" . self::e(self::$b) . "'" : '';
+		self::dev_q("delete from company_ref_out where payment_id = '" . (int)$pid . "'$ob");
 		$prev = self::row("select * from company_payment where company_id = '" . (int)$pay['company_id'] . "' and arh = 0 order by id desc limit 1");
 		self::sub_save($pay['company_id'], ['paid_until' => $prev ? $prev['date_to'] : null, 'tariff_id' => $prev ? $prev['tariff_id'] : $pay['tariff_id']]);
 		return 'yes';

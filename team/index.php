@@ -3,7 +3,10 @@
 	dev_base_main(); // команда (dev_staff) негізгі базада, екі базаға ортақ
 	$menu = 'team'; $page_title = t::w('Dev team', 'Команда'); $page_sub = t::w('Who can enter this panel. A separate list from company staff.', 'Бұл панельге кім кіреді. Компания жұмысшыларынан бөлек тізім.');
 	$st = dev::rows("select d.*, u.name, u.surname, u.phone, r.nick from dev_staff d left join user u on u.id = d.user_id left join company_ref r on r.id = d.ref_id order by d.arh, d.role, d.id");
-	$refs = dev::rows("select r.id, r.nick, r.name, (select count(*) from company_sub s where s.ref_id = r.id) n from company_ref r where r.arh = 0 order by n desc, r.nick");
+	$refs = dev::rows("select r.id, r.nick, r.name, 0 n from company_ref r where r.arh = 0 order by r.nick", 'id');
+	foreach (dev::all_rows("select ref_id, count(*) n from company_sub where ref_id is not null group by ref_id") as $x) if (isset($refs[$x['ref_id']])) $refs[$x['ref_id']]['n'] += $x['n'];
+	dev_base_main(); // all_rows ағымдағы базаға қайтарады
+	uasort($refs, function ($a, $b) { return $b['n'] <=> $a['n'] ?: strcmp($a['nick'], $b['nick']); });
 	$what = [
 		2 => t::w('Sees companies (no payments), AI costs, recipe templates', 'Компанияларды көреді (төлем енгізбейді), ЖИ шығыны, граммовка шаблондары'),
 		3 => t::w('Companies, registering, subscriptions and payments, payment list', 'Компаниялар, тіркеу, жазылым мен төлем енгізу, төлемдер тізімі'),

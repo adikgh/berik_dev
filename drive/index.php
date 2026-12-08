@@ -44,6 +44,8 @@
 	$left = $on ? array_diff_key(drv_left_all(), dev::rows("select company_id from company_sub where arh = 1", 'company_id')) : [];
 	$cmps = $left ? dev::rows("select id, name from company where id in (" . implode(',', array_map('intval', array_keys($left))) . ")", 'id') : [];
 
+	$page_bases = true; // бір өнім базасының баптауы (жоғарыда база таңдалады)
+
 	$menu = 'drive'; $page_title = 'Google Drive';
 	$page_sub = t::w('Storage for the files of all companies (menu photos, waybills). The connection is shared by all sites.', 'Барлық компания файлдарының қоймасы (мәзір фотолары, накладнойлар). Қосылым барлық сайтқа ортақ.');
 ?>

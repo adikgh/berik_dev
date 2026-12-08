@@ -6,7 +6,7 @@
 	if (!$c) { header('location: /companies/'); exit(); }
 	$page_title = $c['name'];
 	$page_back = ['/companies/', t::w('Companies', 'Компаниялар')];
-	$page_sub = dev::h(trim($c['city'] . ' · ' . $c['code'] . ' · id ' . $c['id'], ' ·')) . ' · ' . sprintf(t::w('in the system since %s', 'жүйеде %s бастап'), dev::d($c['start_dt'] ?: $c['ins_dt']));
+	$page_sub = dev::bbadge(dev::$b) . dev::h(trim($c['city'] . ' · ' . $c['code'] . ' · id ' . $c['id'], ' ·')) . ' · ' . sprintf(t::w('in the system since %s', 'жүйеде %s бастап'), dev::d($c['start_dt'] ?: $c['ins_dt']));
 	$sub = dev::sub($id) ?: ['tariff_id' => null, 'paid_until' => null, 'ref_id' => null, 'note' => ''];
 	$is_trial = dev::is_trial($id);
 	$st = dev::status($sub['paid_until'], $is_trial);
