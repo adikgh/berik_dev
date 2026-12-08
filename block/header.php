@@ -151,9 +151,9 @@ $page_h = @$page_title ?: t::w('Developer panel', 'Әзірлеуші панел
 				<h1><?=dev::h($page_h)?></h1>
 				<? if (!empty($page_sub)): ?><p class="dv_sub"><?=$page_sub?></p><? endif ?>
 			</div>
-			<? if (!empty($page_bases)): /* бір базаның баптауы: қай өнім базасы екенін таңдау */ ?><?=dev::base_tabs(false)?><? endif ?>
 		</div>
 	</div>
 	<div class="app">
 		<div class="bl_c dv_c">
+			<? if (!empty($page_bases) && count(dev::$bases) > 1): /* бір базаның баптауы: қай өнім базасы екенін таңдау */ ?><div class="tools"><?=dev::base_tabs(false)?></div><? endif ?>
 <? endif ?>
