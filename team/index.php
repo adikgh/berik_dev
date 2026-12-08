@@ -1,5 +1,6 @@
 <?php include "../config/core.php";
 	dev_only('team');
+	dev_base_main(); // команда (dev_staff) негізгі базада, екі базаға ортақ
 	$menu = 'team'; $page_title = t::w('Dev team', 'Команда'); $page_sub = t::w('Who can enter this panel. A separate list from company staff.', 'Бұл панельге кім кіреді. Компания жұмысшыларынан бөлек тізім.');
 	$st = dev::rows("select d.*, u.name, u.surname, u.phone, r.nick from dev_staff d left join user u on u.id = d.user_id left join company_ref r on r.id = d.ref_id order by d.arh, d.role, d.id");
 	$refs = dev::rows("select r.id, r.nick, r.name, (select count(*) from company_sub s where s.ref_id = r.id) n from company_ref r where r.arh = 0 order by n desc, r.nick");

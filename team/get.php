@@ -1,4 +1,5 @@
 <?php include "../config/core.php";
+	dev_base_main(); // команда (dev_staff) негізгі базада, екі базаға ортақ
 	header('Content-Type: application/json; charset=utf-8');
 	function out($a) { exit(json_encode($a, JSON_UNESCAPED_UNICODE)); }
 	if (!$user_id || !dev::can('team')) out(['ok' => false, 'msg' => t::w('No access', 'Рұқсат жоқ')]);

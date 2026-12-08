@@ -39,8 +39,9 @@ class fun {
 }
 
 // ---------- база: бір dev екі базаны ашады (Berik POS, Berik Duken) ----------
-// Әдетте ештеңе жазудың керегі жоқ: негізгі база db::$name (POS), Duken базасы өзі табылады
-// (SHOW DATABASES ішінен атында "duken" бар база; сол MySQL қолданушысы оған кіре алса болды).
+// Кіру біреу: қолданушы, пароль, dev_staff (рөл, команда) әрқашан негізгі базада (бірінші, POS).
+// Таңдалған база тек деректерге (компаниялар, төлемдер, тарифтер, кілттер...). Ортақ үшінші база керек емес.
+// Әдетте ештеңе жазудың керегі жоқ: Duken базасы өзі табылады (SHOW DATABASES ішінен атында "duken" бар база).
 // Қаласаңыз config/db.php ішінде қолмен: public static $bases = ['pos' => 'berik_005', 'duken' => 'duken_001'];
 // мәні жол (база аты) не массив (['name' => ..., 'user' => ..., 'pass' => ..., 'host' => ...]). Таңдау: ?base=duken, cookie dev_base.
 $dev_base_names = ['pos' => 'Berik POS', 'duken' => 'Berik Duken'];
@@ -52,25 +53,43 @@ if (isset($_GET['base']) && preg_match('/^[a-z]+$/', $_GET['base'])) {
 	$q = $_GET; unset($q['base']);
 	header('Location: ' . explode('?', $_SERVER['REQUEST_URI'])[0] . ($q ? '?' . http_build_query($q) : '')); exit();
 } elseif (isset($_COOKIE['dev_base'])) $dev_base_want = (string)$_COOKIE['dev_base'];
-$dev_base = isset($dev_bases[$dev_base_want]) ? $dev_base_want : key($dev_bases);
-$b = $dev_bases[$dev_base];
-if (is_array($b)) { foreach (['host', 'user', 'pass', 'name'] as $bk) if (isset($b[$bk])) db::$$bk = $b[$bk]; }
-else db::$name = (string)$b;
-unset($b, $bk);
 
-new db;
-// $bases жазылмаса: Duken базасын сол қосылымнан іздейміз, табылса ауыстырғышта шығады
+// база баптауы: [host, user, pass, name]
+function dev_base_cfg($b) {
+	$c = [db::$host, db::$user, db::$pass, db::$name];
+	if (is_array($b)) { foreach (['host', 'user', 'pass', 'name'] as $i => $k) if (isset($b[$k])) $c[$i] = $b[$k]; }
+	else $c[3] = (string)$b;
+	return $c;
+}
+$dev_main_key = key($dev_bases);
+$dev_main_cfg = dev_base_cfg($dev_bases[$dev_main_key]);
+list(db::$host, db::$user, db::$pass, db::$name) = $dev_main_cfg;
+new db; // негізгі база (кіру осында)
+mysqli_set_charset(db::$connect, 'utf8mb4');
+$dev_conn = ['main' => db::$connect, 'cur' => db::$connect];
+$dev_names = ['main' => db::$name, 'cur' => db::$name];
+
+// $bases жазылмаса: Duken базасын негізгі қосылымнан іздейміз
 if (!$dev_bases_set) {
 	$r = @mysqli_query(db::$connect, "show databases like '%duken%'");
-	if ($r && ($x = mysqli_fetch_row($r))) {
-		$dev_bases['duken'] = $x[0];
-		if ($dev_base_want == 'duken' && @mysqli_select_db(db::$connect, $x[0])) { $dev_base = 'duken'; db::$name = $x[0]; }
-	}
+	if ($r && ($x = mysqli_fetch_row($r)) && $x[0] !== db::$name) $dev_bases['duken'] = $x[0];
 	unset($r, $x);
+}
+$dev_base = isset($dev_bases[$dev_base_want]) ? $dev_base_want : $dev_main_key;
+if ($dev_base !== $dev_main_key) {
+	$c = dev_base_cfg($dev_bases[$dev_base]);
+	if (!$dev_bases_set) $c = [$dev_main_cfg[0], $dev_main_cfg[1], $dev_main_cfg[2], $c[3]];
+	$cn = @mysqli_connect($c[0], $c[1], $c[2], $c[3]);
+	if ($cn) { mysqli_set_charset($cn, 'utf8mb4'); $dev_conn['cur'] = $cn; $dev_names['cur'] = $c[3]; }
+	else $dev_base = $dev_main_key; // қосыла алмаса негізгі база
+	unset($c, $cn);
 }
 define('DEV_BASE', $dev_base);
 define('DEV_BRAND', $dev_base_names[$dev_base] ?? ucfirst($dev_base));
-mysqli_set_charset(db::$connect, 'utf8mb4');
+// Ауыстыру: dev_base_main() — кіру/команда үшін негізгі база; dev_base_use() — таңдалған база
+function dev_base_main() { db::$connect = $GLOBALS['dev_conn']['main']; db::$name = $GLOBALS['dev_names']['main']; }
+function dev_base_use() { db::$connect = $GLOBALS['dev_conn']['cur']; db::$name = $GLOBALS['dev_names']['cur']; }
+dev_base_use();
 date_default_timezone_set('Asia/Aqtau');
 // Cookie-лер host-only (domain жоқ): админ мен dev бір браузерде бөлек-бөлек кіріп тұрады. Сессия аты да бөлек.
 session_name('DEVSESS');
@@ -105,12 +124,14 @@ $user = [];
 $user_id = 0;
 $user_right = 0;
 if (isset($_COOKIE['uph'], $_COOKIE['ups'])) {
+	dev_base_main(); // кіру екі базаға ортақ: негізгі базадан тексеріледі
 	$ph = substr(preg_replace('/\D/', '', (string)$_COOKIE['uph']), -10);
 	$u = $ph ? dev::row("select * from `user` where phone = '" . dev::e($ph) . "' limit 1") : null;
 	if ($u && $u['right'] && auth_check($u, $_COOKIE['ups'])) {
 		$r = fun::user_staffw($u['id']);
 		if ($r) { $user = $u; $user_id = (int)$u['id']; $user_right = $r; dev::$role = (int)$r['positions_id']; }
 	}
+	dev_base_use();
 }
 function dev_logout() {
 	foreach (['uph', 'ups', 'utd'] as $k) setcookie($k, '', time() - 3600, '/');
