@@ -39,25 +39,37 @@ class fun {
 }
 
 // ---------- база: бір dev екі базаны ашады (Berik POS, Berik Duken) ----------
-// config/db.php ішінде: public static $bases = ['pos' => 'berik_005', 'duken' => 'duken_001'];
-// Мәні жол (тек база аты) не массив (['name' => ..., 'user' => ..., 'pass' => ..., 'host' => ...]) бола алады.
-// $bases жоқ болса бұрынғыдай бір база (db::$name). Таңдау: ?base=duken, cookie dev_base.
+// Әдетте ештеңе жазудың керегі жоқ: негізгі база db::$name (POS), Duken базасы өзі табылады
+// (SHOW DATABASES ішінен атында "duken" бар база; сол MySQL қолданушысы оған кіре алса болды).
+// Қаласаңыз config/db.php ішінде қолмен: public static $bases = ['pos' => 'berik_005', 'duken' => 'duken_001'];
+// мәні жол (база аты) не массив (['name' => ..., 'user' => ..., 'pass' => ..., 'host' => ...]). Таңдау: ?base=duken, cookie dev_base.
 $dev_base_names = ['pos' => 'Berik POS', 'duken' => 'Berik Duken'];
-$dev_bases = (property_exists('db', 'bases') && is_array(db::$bases) && db::$bases) ? db::$bases : ['pos' => db::$name];
-$dev_base = key($dev_bases);
-if (isset($_GET['base']) && isset($dev_bases[$_GET['base']])) {
+$dev_bases_set = property_exists('db', 'bases') && is_array(db::$bases) && db::$bases;
+$dev_bases = $dev_bases_set ? db::$bases : ['pos' => db::$name];
+$dev_base_want = '';
+if (isset($_GET['base']) && preg_match('/^[a-z]+$/', $_GET['base'])) {
 	setcookie('dev_base', $_GET['base'], time() + 3600 * 24 * 365, '/');
 	$q = $_GET; unset($q['base']);
 	header('Location: ' . explode('?', $_SERVER['REQUEST_URI'])[0] . ($q ? '?' . http_build_query($q) : '')); exit();
-} elseif (isset($_COOKIE['dev_base']) && isset($dev_bases[$_COOKIE['dev_base']])) $dev_base = $_COOKIE['dev_base'];
+} elseif (isset($_COOKIE['dev_base'])) $dev_base_want = (string)$_COOKIE['dev_base'];
+$dev_base = isset($dev_bases[$dev_base_want]) ? $dev_base_want : key($dev_bases);
 $b = $dev_bases[$dev_base];
 if (is_array($b)) { foreach (['host', 'user', 'pass', 'name'] as $bk) if (isset($b[$bk])) db::$$bk = $b[$bk]; }
 else db::$name = (string)$b;
 unset($b, $bk);
-define('DEV_BASE', $dev_base);
-define('DEV_BRAND', $dev_base_names[$dev_base] ?? ucfirst($dev_base));
 
 new db;
+// $bases жазылмаса: Duken базасын сол қосылымнан іздейміз, табылса ауыстырғышта шығады
+if (!$dev_bases_set) {
+	$r = @mysqli_query(db::$connect, "show databases like '%duken%'");
+	if ($r && ($x = mysqli_fetch_row($r))) {
+		$dev_bases['duken'] = $x[0];
+		if ($dev_base_want == 'duken' && @mysqli_select_db(db::$connect, $x[0])) { $dev_base = 'duken'; db::$name = $x[0]; }
+	}
+	unset($r, $x);
+}
+define('DEV_BASE', $dev_base);
+define('DEV_BRAND', $dev_base_names[$dev_base] ?? ucfirst($dev_base));
 mysqli_set_charset(db::$connect, 'utf8mb4');
 date_default_timezone_set('Asia/Aqtau');
 // Cookie-лер host-only (domain жоқ): админ мен dev бір браузерде бөлек-бөлек кіріп тұрады. Сессия аты да бөлек.
