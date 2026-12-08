@@ -62,7 +62,7 @@
 						<? elseif ($d[1] == 'secret'): ?>
 							<input name="<?=$k?>" placeholder="<?=dev::h($v !== '' ? dkeys_mask($v) . ' (' . $keep . ')' : '')?>">
 						<? else: ?>
-							<input name="<?=$k?>" value="<?=dev::h($v)?>" placeholder="<?=dev::h(['gdrive_redirect' => 'http://localhost', 'gdrive_root' => 'Berik POS', 'cabinet_url' => 'https://myb.gprog.kz'][$k] ?? '')?>">
+							<input name="<?=$k?>" value="<?=dev::h($v)?>" placeholder="<?=dev::h(['gdrive_redirect' => 'http://localhost', 'gdrive_root' => DEV_BRAND, 'cabinet_url' => 'https://myb.gprog.kz'][$k] ?? '')?>">
 						<? endif ?>
 						<? if ($dt($k)): ?><small><?=t::w('Changed', 'Өзгерді')?>: <?=$dt($k)?><? if ($d[1] == 'secret'): ?> · <a href="#" data-act="get.php?del" data-id="<?=$k?>" data-ask="<?=dev::h(t::w('Delete this value?', 'Бұл мәнді өшіреміз бе?'))?>"><?=t::w('Delete', 'Өшіру')?></a><? endif ?></small><? endif ?>
 					</label>

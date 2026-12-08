@@ -1,5 +1,5 @@
 <?php
-// Әзірлеуші панелі: бөлек, толық тәуелсіз сайт (dev.berik.c, live devb.gprog.kz). Басқа сайттың папкасын оқымайды:
+// Әзірлеуші панелі: бөлек, толық тәуелсіз сайт (bdev.c, live devb.gprog.kz). Екі базаға ортақ: Berik POS мен Berik Duken. Басқа сайттың папкасын оқымайды:
 // керек config/, block/, products/tpl/, assets/ файлдарының өз көшірмесі осында. Тек база ортақ (config/db.php).
 // Кіру компания жұмысшыларынан бөлек: dev_staff кестесі, 5 рөл (config/lib.php → dev::$roles, dev::$access).
 
@@ -37,6 +37,25 @@ class fun {
 		return 0;
 	}
 }
+
+// ---------- база: бір dev екі базаны ашады (Berik POS, Berik Duken) ----------
+// config/db.php ішінде: public static $bases = ['pos' => 'berik_005', 'duken' => 'duken_001'];
+// Мәні жол (тек база аты) не массив (['name' => ..., 'user' => ..., 'pass' => ..., 'host' => ...]) бола алады.
+// $bases жоқ болса бұрынғыдай бір база (db::$name). Таңдау: ?base=duken, cookie dev_base.
+$dev_base_names = ['pos' => 'Berik POS', 'duken' => 'Berik Duken'];
+$dev_bases = (property_exists('db', 'bases') && is_array(db::$bases) && db::$bases) ? db::$bases : ['pos' => db::$name];
+$dev_base = key($dev_bases);
+if (isset($_GET['base']) && isset($dev_bases[$_GET['base']])) {
+	setcookie('dev_base', $_GET['base'], time() + 3600 * 24 * 365, '/');
+	$q = $_GET; unset($q['base']);
+	header('Location: ' . explode('?', $_SERVER['REQUEST_URI'])[0] . ($q ? '?' . http_build_query($q) : '')); exit();
+} elseif (isset($_COOKIE['dev_base']) && isset($dev_bases[$_COOKIE['dev_base']])) $dev_base = $_COOKIE['dev_base'];
+$b = $dev_bases[$dev_base];
+if (is_array($b)) { foreach (['host', 'user', 'pass', 'name'] as $bk) if (isset($b[$bk])) db::$$bk = $b[$bk]; }
+else db::$name = (string)$b;
+unset($b, $bk);
+define('DEV_BASE', $dev_base);
+define('DEV_BRAND', $dev_base_names[$dev_base] ?? ucfirst($dev_base));
 
 new db;
 mysqli_set_charset(db::$connect, 'utf8mb4');

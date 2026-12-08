@@ -29,7 +29,7 @@ $page_h = @$page_title ?: t::w('Developer panel', 'Әзірлеуші панел
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 	<meta name="robots" content="noindex, nofollow">
 	<meta name="theme-color" content="#0EA768">
-	<title><?=dev::h($page_h)?> | BERIK DEV</title>
+	<title><?=dev::h($page_h)?> | <?=dev::h(DEV_BRAND)?> Dev</title>
 	<link rel="icon" href="<?=$A?>img/logo/favicon-32.png" type="image/png">
 	<link rel="icon" type="image/svg+xml" href="<?=$A?>img/logo/berik-icon.svg">
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@200;300;400;600;700;800;900&display=swap">
@@ -96,6 +96,16 @@ $page_h = @$page_title ?: t::w('Developer panel', 'Әзірлеуші панел
 									<? endforeach ?>
 								</div>
 							</div>
+							<? if (count($dev_bases) > 1): ?>
+							<div class="acc_lang acc_base">
+								<div class="acc_lang_h"><i class="fal fa-database"></i> <?=t::w('Database', 'База')?></div>
+								<div class="acc_lang_c">
+									<? foreach ($dev_bases as $bk => $bv): ?>
+										<a class="acc_lang_i <?=DEV_BASE == $bk ? 'acc_lang_act' : ''?>" href="?<?=dev::h(http_build_query(array_merge($_GET, ['base' => $bk])))?>"><?=dev::h($dev_base_names[$bk] ?? $bk)?></a>
+									<? endforeach ?>
+								</div>
+							</div>
+							<? endif ?>
 							<div class="acc_list">
 								<? if (dev::can('tpl')): ?>
 									<a class="menu_ci" href="/tpl/">

@@ -113,10 +113,10 @@ class cfile {
 
 	// папка жолы: ['c13', 'Накладной', '2026-11'] → Drive id (кэшпен)
 	private static function folder($path) {
-		$t = self::tok(); $key = implode('/', array_merge([defined('GDRIVE_ROOT') ? GDRIVE_ROOT : 'Berik POS'], $path));
+		$t = self::tok(); $key = implode('/', array_merge([defined('GDRIVE_ROOT') ? GDRIVE_ROOT : (defined('DEV_BRAND') ? DEV_BRAND : 'Berik POS')], $path));
 		if (!empty($t['folders'][$key])) return $t['folders'][$key];
 		$parent = 'root'; $acc = [];
-		foreach (array_merge([defined('GDRIVE_ROOT') ? GDRIVE_ROOT : 'Berik POS'], $path) as $name) {
+		foreach (array_merge([defined('GDRIVE_ROOT') ? GDRIVE_ROOT : (defined('DEV_BRAND') ? DEV_BRAND : 'Berik POS')], $path) as $name) {
 			$acc[] = $name; $k = implode('/', $acc);
 			if (!empty($t['folders'][$k])) { $parent = $t['folders'][$k]; continue; }
 			$q = "name = '".str_replace(["\\", "'"], ["\\\\", "\\'"], $name)."' and mimeType = 'application/vnd.google-apps.folder' and '$parent' in parents and trashed = false";

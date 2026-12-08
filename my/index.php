@@ -5,6 +5,6 @@
 	$edit = false;
 ?>
 <? include "../block/header.php"; ?>
-	<? if (!$ref): ?><div class="card empty"><?=t::w('No referral code is linked to you yet. Contact BERIK POS.', 'Сізге әлі шақыру коды байланбаған. BERIK POS-қа хабарласыңыз.')?></div>
+	<? if (!$ref): ?><div class="card empty"><?=str_replace('BERIK POS', DEV_BRAND, t::w('No referral code is linked to you yet. Contact BERIK POS.', 'Сізге әлі шақыру коды байланбаған. BERIK POS-қа хабарласыңыз.'))?></div>
 	<? else: include "../block/ref_view.php"; endif ?>
 <? include "../block/footer.php"; ?>

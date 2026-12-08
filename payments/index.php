@@ -1,6 +1,6 @@
 <?php include "../config/core.php";
 	dev_only('payments');
-	$menu = 'payments'; $page_title = t::w('Payments', 'Төлемдер'); $page_sub = t::w('Company payments to BERIK POS', 'Компаниялардың BERIK POS-қа төлемдері');
+	$menu = 'payments'; $page_title = t::w('Payments', 'Төлемдер'); $page_sub = str_replace('BERIK POS', DEV_BRAND, t::w('Company payments to BERIK POS', 'Компаниялардың BERIK POS-қа төлемдері'));
 	$m = preg_match('/^\d{4}-\d{2}$/', (string)@$_GET['m']) ? $_GET['m'] : date('Y-m');
 	$from = "$m-01"; $to = date('Y-m-01', strtotime("$from +1 month"));
 	$tar = dev::tariffs(true);
