@@ -17,8 +17,8 @@
 	$max = 1; foreach ($year as $r) $max = max($max, (int)$r['s']);
 ?>
 <? include "../block/header.php"; ?>
+	<? if (count(dev::$bases) > 1): ?><div class="tools"><?=dev::base_tabs()?></div><? endif ?>
 	<div class="tools">
-		<?=dev::base_tabs()?>
 		<div class="tabs">
 			<a href="?m=<?=date('Y-m', strtotime("$from -1 month"))?><?=$bq?>">‹</a>
 			<a class="on"><?=dev::month(date('n', strtotime($from)))?> <?=date('Y', strtotime($from))?></a>

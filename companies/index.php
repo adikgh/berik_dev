@@ -18,8 +18,8 @@
 	$tabs = ['' => t::w('All', 'Барлығы'), 'paid' => t::w('Paid', 'Төленген'), 'trial' => t::w('On trial', 'Сынақта'), 'soon' => t::w('Ends soon', 'Жақында бітеді'), 'debt' => t::w('Overdue', 'Мерзімі өткен'), 'none' => t::w('Without subscription', 'Жазылымсыз'), 'arh' => t::w('Archive', 'Архив')];
 ?>
 <? include "../block/header.php"; ?>
+	<? if (count(dev::$bases) > 1): ?><div class="tools"><?=dev::base_tabs()?></div><? endif ?>
 	<div class="tools">
-		<?=dev::base_tabs()?>
 		<div class="tabs">
 			<? foreach ($tabs as $k => $t): ?><a href="?st=<?=$k?><?=$bq?>" class="<?=$f === $k ? 'on' : ''?>"><?=$t?><i><?=$cn[$k]?></i></a><? endforeach ?>
 		</div>
