@@ -45,6 +45,9 @@
 			<span class="th_st <?=$snow_now ? 'on' : ''?>"><?=$snow_now ? t::w('Snowing now', 'Қазір жауып тұр') : t::w('Off', 'Өшірулі')?></span></div>
 		<label class="chk"><input type="checkbox" name="adm_snow" value="1" <?=$v['adm_snow'] === '1' ? 'checked' : ''?>> <?=t::w('Snow falls on admin pages (each user can hide it for themselves)', 'Админ беттерінде қар жауады (әр адам өзіне өшіре алады)')?></label>
 		<label class="chk"><input type="checkbox" name="adm_snow_cap" value="1" <?=$v['adm_snow_cap'] === '1' ? 'checked' : ''?>> <?=t::w('Snow caps on the top menu', 'Жоғарғы мәзірдің үстінде қар қалпағы')?></label>
+		<label class="chk"><input type="checkbox" name="adm_snow_pile" value="1" <?=$v['adm_snow_pile'] === '1' ? 'checked' : ''?>> <?=t::w('Snow piles up on the footer in waves', 'Қар футерге толқын-толқын болып жиналады')?></label>
+		<label class="chk"><input type="checkbox" name="adm_snow_kids" value="1" <?=$v['adm_snow_kids'] === '1' ? 'checked' : ''?>> <?=t::w('Kids in the snow: sledging and building a snowman', 'Қардағы балалар: шана тебу, аққала жасау')?></label>
+		<div class="th_f"><label><?=t::w('Highest pile, % of the screen height', 'Жиналған қардың ең биігі, экран биіктігінің %-ы')?><input type="number" name="adm_snow_pile_max" min="3" max="30" value="<?=dev::h($v['adm_snow_pile_max'])?>"></label></div>
 		<div><p class="th_lb"><?=t::w('How much snow', 'Қар мөлшері')?></p>
 			<div class="th_seg">
 				<? foreach (['1' => t::w('A little', 'Аз'), '2' => t::w('Medium', 'Орташа'), '3' => t::w('A lot', 'Көп')] as $k => $x): ?>
