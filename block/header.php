@@ -115,6 +115,12 @@ $page_h = @$page_title ?: t::w('Developer panel', 'Әзірлеуші панел
 										<div class="menu_cih">Google Drive</div>
 									</a>
 								<? endif ?>
+								<? if (dev::can('theme')): ?>
+									<a class="menu_ci" href="/theme/">
+										<div class="menu_cin"><i class="fal fa-snowflake"></i></div>
+										<div class="menu_cih"><?=t::w('Admin theme', 'Админ темасы')?></div>
+									</a>
+								<? endif ?>
 								<? if (dev::can('wa')): ?>
 									<a class="menu_ci" href="/wa/">
 										<div class="menu_cin"><i class="fab fa-whatsapp"></i></div>
