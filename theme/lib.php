@@ -1,7 +1,7 @@
 <?php
 // Админ темасы (adm.berik.c config/theme.php оқиды): қараңғы режим және қыс безендіруі (қар). Барлығы sys_setting-те.
 function dth_defaults() {
-	return ['adm_dark' => '1', 'adm_dark_def' => 'light', 'adm_snow' => '1', 'adm_snow_n' => '2', 'adm_snow_cap' => '0', 'adm_snow_pile' => '1', 'adm_snow_pile_max' => '15', 'adm_snow_from' => '', 'adm_snow_to' => ''];
+	return ['adm_dark' => '1', 'adm_dark_def' => 'light', 'adm_snow' => '1', 'adm_snow_n' => '2', 'adm_snow_cap' => '0', 'adm_snow_from' => '', 'adm_snow_to' => ''];
 }
 function dth_get() {
 	$r = [];
@@ -16,8 +16,6 @@ function dth_clean($p) {
 		'adm_snow' => !empty($p['adm_snow']) ? '1' : '0',
 		'adm_snow_n' => in_array((string)@$p['adm_snow_n'], ['1', '2', '3'], true) ? (string)$p['adm_snow_n'] : '2',
 		'adm_snow_cap' => !empty($p['adm_snow_cap']) ? '1' : '0',
-		'adm_snow_pile' => !empty($p['adm_snow_pile']) ? '1' : '0',
-		'adm_snow_pile_max' => (string)max(3, min(30, (int)@$p['adm_snow_pile_max'] ?: 15)),
 		'adm_snow_from' => trim((string)@$p['adm_snow_from']),
 		'adm_snow_to' => trim((string)@$p['adm_snow_to']),
 	];
