@@ -47,6 +47,7 @@ class dev {
 		'tg' => [1],                  // тек Создатель (иесі). Telegram бот: токен (sys_setting), webhook — dev/tg/
 		'keys' => [1],                // тек Создатель (иесі). жүйе кілттері (sys_setting): Claude, Drive, Apify, SMSC, 2GIS, кіру кілттері — dev/keys/
 		'drive' => [1],               // тек Создатель (иесі). Google Drive қосу/ажырату, фотоларды Drive-қа көшіру — dev/drive/ (бұрын админде files/drive.php, migrate.php)
+		'theme' => [1, 2],            // админ темасы: қараңғы режим, қыс безендіруі (қар) — dev/theme/, sys_setting adm_*
 		'tariffs' => [1],
 		'tpl' => [1, 2],
 		'team' => [1],
